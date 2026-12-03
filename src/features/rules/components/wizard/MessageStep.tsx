@@ -2,11 +2,13 @@
 
 import { useRef, useState } from "react";
 import { SelectField, fieldClass } from "@/components/ui/controls";
+import { DmAttachmentUpload } from "@/components/ui/DmAttachmentUpload";
 import {
   LinkInBioPicker,
   shouldReplaceButtonLabel,
   type LinkInBioProductOption,
 } from "@/components/ui/LinkInBioPicker";
+import type { DmAttachmentKind } from "@/lib/storage/uploadRules";
 import type { LinkInBioOptions } from "@/types";
 import {
   ClockIcon,
@@ -505,11 +507,17 @@ export function MessageStep({
                 <label htmlFor="rule_card_image" className="text-sm font-semibold" style={{ color: INK }}>
                   Card image (optional)
                 </label>
-                <LinkInBioPicker
-                  options={linkInBio}
-                  mode="image"
-                  onSelectUrl={(url) => update("attachment_url", url)}
-                />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <DmAttachmentUpload
+                    kind="image"
+                    onUploaded={(url) => update("attachment_url", url)}
+                  />
+                  <LinkInBioPicker
+                    options={linkInBio}
+                    mode="image"
+                    onSelectUrl={(url) => update("attachment_url", url)}
+                  />
+                </div>
               </div>
               <p className="mb-1.5 text-xs" style={{ color: MUTED }}>
                 Shown at the top of the card, above the heading — not sent as
@@ -701,13 +709,19 @@ export function MessageStep({
                     onHide={() => setAttachmentInfoOpen(false)}
                   />
                 </p>
-                {values.attachment_type === "image" && (
-                  <LinkInBioPicker
-                    options={linkInBio}
-                    mode="image"
-                    onSelectUrl={(url) => update("attachment_url", url)}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <DmAttachmentUpload
+                    kind={(values.attachment_type || "image") as DmAttachmentKind}
+                    onUploaded={(url) => update("attachment_url", url)}
                   />
-                )}
+                  {values.attachment_type === "image" && (
+                    <LinkInBioPicker
+                      options={linkInBio}
+                      mode="image"
+                      onSelectUrl={(url) => update("attachment_url", url)}
+                    />
+                  )}
+                </div>
               </div>
               <p className="mt-1 mb-2 text-xs" style={{ color: MUTED }}>
                 Sent on its own — Instagram can&apos;t send text and an

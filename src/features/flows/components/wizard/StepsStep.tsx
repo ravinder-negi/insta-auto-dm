@@ -12,7 +12,9 @@ import {
 } from "@/components/icons";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { DmAttachmentUpload } from "@/components/ui/DmAttachmentUpload";
 import { LinkInBioPicker, shouldReplaceButtonLabel } from "@/components/ui/LinkInBioPicker";
+import type { DmAttachmentKind } from "@/lib/storage/uploadRules";
 import type { FlowStepInput } from "@/features/flows/actions";
 import type { LinkInBioOptions } from "@/types";
 import {
@@ -330,15 +332,19 @@ function StepEditor({
               className={`${fieldClass} flex-1`}
             />
           </div>
-          {(step.attachment_type ?? "image") === "image" && (
-            <div className="mt-2 flex justify-end">
+          <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5">
+            <DmAttachmentUpload
+              kind={(step.attachment_type ?? "image") as DmAttachmentKind}
+              onUploaded={(url) => onChange({ attachment_url: url })}
+            />
+            {(step.attachment_type ?? "image") === "image" && (
               <LinkInBioPicker
                 options={linkInBio}
                 mode="image"
                 onSelectUrl={(url) => onChange({ attachment_url: url })}
               />
-            </div>
-          )}
+            )}
+          </div>
           {step.attachment_url && (
             <p className="mt-1.5 text-xs" style={{ color: "var(--muted-soft)" }}>
               {

@@ -44,6 +44,65 @@ export const UPLOAD_RULES = {
 
 export type UploadBucket = keyof typeof UPLOAD_RULES;
 
+export type DmAttachmentKind = "image" | "video" | "audio" | "file";
+
+const DM_ATTACHMENT_RULES: Record<
+  DmAttachmentKind,
+  { maxBytes: number; types: Record<string, string>; kinds: string }
+> = {
+  image: {
+    maxBytes: 8 * MB,
+    types: IMAGE_TYPES,
+    kinds: "a PNG, JPG or WebP image",
+  },
+  video: {
+    maxBytes: 25 * MB,
+    types: {
+      "video/mp4": "mp4",
+      "video/ogg": "ogg",
+      "video/x-msvideo": "avi",
+      "video/quicktime": "mov",
+      "video/webm": "webm",
+    },
+    kinds: "an MP4, OGG, AVI, MOV or WebM video",
+  },
+  audio: {
+    maxBytes: 25 * MB,
+    types: {
+      "audio/aac": "aac",
+      "audio/mp4": "m4a",
+      "audio/x-m4a": "m4a",
+      "audio/m4a": "m4a",
+      "audio/wav": "wav",
+      "audio/x-wav": "wav",
+      "audio/mpeg": "mp3",
+    },
+    kinds: "an AAC, M4A, MP3 or WAV audio file",
+  },
+  file: {
+    maxBytes: 25 * MB,
+    types: {
+      "application/pdf": "pdf",
+    },
+    kinds: "a PDF file",
+  },
+};
+
+export const DM_ATTACHMENTS_BUCKET = "dm-attachments";
+
+export function acceptForDmAttachment(kind: DmAttachmentKind): string {
+  const types = DM_ATTACHMENT_RULES[kind].types;
+  const extensions = [...new Set(Object.values(types))].map((ext) => `.${ext}`);
+  return [...Object.keys(types), ...extensions].join(",");
+}
+
+export function prepareDmAttachmentUpload(
+  kind: DmAttachmentKind,
+  file: File
+): { ok: true; contentType: string; ext: string } | { ok: false; error: string } {
+  return validateFileAgainstRule(DM_ATTACHMENT_RULES[kind], file, "File");
+}
+
 /** Value for an <input type="file" accept>: MIME types plus extensions, since
  *  some systems report no type for e.g. .epub or .docx. */
 export function acceptFor(bucket: UploadBucket): string {
@@ -60,8 +119,15 @@ export function prepareUpload(
   file: File,
   noun: string
 ): { ok: true; contentType: string; ext: string } | { ok: false; error: string } {
-  const { maxBytes, types, kinds } = UPLOAD_RULES[bucket];
-  const byType = types as Record<string, string>;
+  return validateFileAgainstRule(UPLOAD_RULES[bucket], file, noun);
+}
+
+function validateFileAgainstRule(
+  rule: { maxBytes: number; types: Record<string, string>; kinds: string },
+  file: File,
+  noun: string
+): { ok: true; contentType: string; ext: string } | { ok: false; error: string } {
+  const { maxBytes, types, kinds } = rule;
 
   if (file.size > maxBytes) {
     return { ok: false, error: `${noun} must be ${maxBytes / MB}MB or smaller.` };
@@ -72,10 +138,10 @@ export function prepareUpload(
     // No type reported (common for .epub/.docx on some systems): fall back to
     // the filename's extension, but only to an allowed type.
     const nameExt = file.name.split(".").pop()?.toLowerCase();
-    contentType = Object.keys(byType).find((type) => byType[type] === nameExt) ?? "";
+    contentType = Object.keys(types).find((type) => types[type] === nameExt) ?? "";
   }
 
-  const ext = byType[contentType];
+  const ext = types[contentType];
   if (!ext) {
     return { ok: false, error: `${noun} must be ${kinds}.` };
   }
