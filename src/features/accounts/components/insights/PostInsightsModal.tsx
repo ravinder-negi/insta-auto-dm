@@ -21,7 +21,6 @@ import { ConnectAccountButton } from "@/features/accounts/components/ConnectAcco
 import { usePostInsights } from "@/features/accounts/hooks/useAccountInsights";
 import { BarList } from "@/features/analytics/components/BarList";
 import type {
-  MetricAvailability,
   NormalizedMediaItem,
   NormalizedMediaType,
 } from "@/lib/instagram/insightsTypes";
@@ -45,26 +44,49 @@ function formatDurationMs(ms: number | null): string {
 function MetricRow({
   label,
   value,
-  status,
   formatter,
   loading,
+  variant = "row",
 }: {
   label: string;
   value: number | null;
-  status?: MetricAvailability;
   formatter?: (val: number) => string;
   loading: boolean;
+  variant?: "kpi" | "row";
 }) {
+  if (!loading && value === null) {
+    return null;
+  }
+
   const display =
     value !== null
       ? formatter
         ? formatter(value)
         : value.toLocaleString("en-US")
-      : status === "unsupported"
-        ? "Not supported"
-        : "Unavailable";
+      : "—";
 
-  const isMissing = value === null;
+  if (variant === "kpi") {
+    return (
+      <div
+        className="flex flex-col justify-between gap-1.5 rounded-2xl border px-3.5 py-3"
+        style={{ borderColor: "var(--line)", backgroundColor: "var(--bg)" }}
+      >
+        <span className="text-[11px] font-semibold" style={{ color: "var(--muted)" }}>
+          {label}
+        </span>
+        {loading ? (
+          <span className="h-6 w-14 animate-pulse rounded bg-black/10" />
+        ) : (
+          <span
+            className="text-lg font-extrabold leading-tight tabular-nums"
+            style={{ color: "var(--ink)" }}
+          >
+            {display}
+          </span>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -78,10 +100,8 @@ function MetricRow({
         <span className="h-4 w-16 animate-pulse rounded bg-black/10" />
       ) : (
         <span
-          className={`text-sm font-extrabold tabular-nums ${
-            isMissing ? "text-xs font-semibold" : ""
-          }`}
-          style={{ color: isMissing ? "var(--muted)" : "var(--ink)" }}
+          className="text-sm font-extrabold tabular-nums"
+          style={{ color: "var(--ink)" }}
         >
           {display}
         </span>
@@ -129,7 +149,11 @@ function MediaPreview({ post }: { post: NormalizedMediaItem }) {
 
   return (
     <div className="relative overflow-hidden rounded-3xl border bg-black/5" style={{ borderColor: "var(--line)" }}>
-      <div className="relative flex aspect-square max-h-[380px] w-full items-center justify-center bg-black/90">
+      <div
+        className={`relative flex max-h-[440px] w-full items-center justify-center bg-black/90 ${
+          isVideo ? "aspect-[4/5]" : "aspect-square"
+        }`}
+      >
         {current?.url && !mediaFailed ? (
           isVideo && post.media_url ? (
             <video
@@ -275,24 +299,25 @@ export function PostInsightsModal({
     },
     { key: "shares", label: "Shares", value: insights?.shares ?? null },
     { key: "saves", label: "Saves", value: insights?.saves ?? null },
-    {
-      key: "impressions",
-      label: "Impressions",
-      value: insights?.impressions ?? null,
-    },
   ];
 
-  const advancedMetrics = [
+  const advancedMetrics: Array<{
+    key: string;
+    label: string;
+    value: number | null;
+    formatter?: (val: number) => string;
+    hideWhileLoadingIfNull?: boolean;
+  }> = [
     {
       key: "totalInteractions",
       label: "Total interactions",
       value: insights?.totalInteractions ?? null,
     },
-    { key: "plays", label: "Plays", value: insights?.plays ?? null },
     {
       key: "videoViews",
       label: "Video views",
       value: insights?.videoViews ?? null,
+      hideWhileLoadingIfNull: true,
     },
     {
       key: "avgWatchTimeMs",
@@ -306,35 +331,15 @@ export function PostInsightsModal({
       value: insights?.totalWatchTimeMs ?? null,
       formatter: (v: number) => formatDurationMs(v),
     },
-    {
-      key: "skipRate",
-      label: "Skip rate",
-      value: insights?.skipRate ?? null,
-      formatter: (v: number) => `${v}%`,
-    },
-    { key: "follows", label: "Follows", value: insights?.follows ?? null },
-    {
-      key: "profileVisits",
-      label: "Profile visits",
-      value: insights?.profileVisits ?? null,
-    },
-    {
-      key: "profileActivity",
-      label: "Profile activity",
-      value: insights?.profileActivity ?? null,
-    },
     { key: "reposts", label: "Reposts", value: insights?.reposts ?? null },
-    {
-      key: "crosspostedViews",
-      label: "Crossposted views",
-      value: insights?.crosspostedViews ?? null,
-    },
-    {
-      key: "facebookViews",
-      label: "Facebook views",
-      value: insights?.facebookViews ?? null,
-    },
   ];
+
+  const visibleMainMetrics = mainMetrics.filter(
+    (m) => loading || m.value !== null
+  );
+  const visibleAdvancedMetrics = advancedMetrics.filter((m) =>
+    loading ? !m.hideWhileLoadingIfNull || m.value !== null : m.value !== null
+  );
 
   return createPortal(
     <div
@@ -409,12 +414,120 @@ export function PostInsightsModal({
 
         {/* Body */}
         <div className="grid flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 md:grid-cols-12">
-          {/* Left: Media & Caption */}
-          <div className="flex flex-col gap-4 md:col-span-5">
-            <MediaPreview post={post} />
+          {/* Left: Media */}
+          <div className="md:col-span-5">
+            <div className="md:sticky md:top-0">
+              <MediaPreview post={post} />
+            </div>
+          </div>
+
+          {/* Right: Metrics, Breakdowns & Caption */}
+          <div className="flex flex-col gap-5 md:col-span-7">
+            {error && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4"
+                style={{
+                  borderColor: "var(--danger-border)",
+                  backgroundColor: "var(--danger-tint-faint)",
+                }}
+              >
+                <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <span className="mt-0.5 shrink-0" style={{ color: "var(--danger-strong)" }}>
+                    <AlertIcon className="h-4 w-4" />
+                  </span>
+                  <p className="text-xs font-semibold" style={{ color: "var(--danger-deep)" }}>
+                    {error.message}
+                  </p>
+                </div>
+                {error.kind === "expired" || error.kind === "missing_permission" ? (
+                  <ConnectAccountButton
+                    className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white"
+                    style={{ backgroundColor: "var(--danger-strong)" }}
+                  >
+                    Reconnect
+                  </ConnectAccountButton>
+                ) : (
+                  error.retryable && (
+                    <button
+                      type="button"
+                      onClick={retry}
+                      className="rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--danger-deep)]"
+                    >
+                      Retry
+                    </button>
+                  )
+                )}
+              </div>
+            )}
+
+            {visibleMainMetrics.length > 0 && (
+              <div>
+                <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+                  Main Metrics
+                </h4>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {visibleMainMetrics.map((m) => (
+                    <MetricRow
+                      key={m.key}
+                      label={m.label}
+                      value={m.value}
+                      loading={loading}
+                      variant="kpi"
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {visibleAdvancedMetrics.length > 0 && (
+              <div>
+                <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+                  Advanced Metrics
+                </h4>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {visibleAdvancedMetrics.map((m) => (
+                    <MetricRow
+                      key={m.key}
+                      label={m.label}
+                      value={m.value}
+                      formatter={m.formatter}
+                      loading={loading}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {insights && insights.breakdowns.length > 0 && (
+              <div className="flex flex-col gap-3">
+                <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
+                  Metric Breakdowns
+                </h4>
+                {insights.breakdowns.map((bd) => (
+                  <div
+                    key={bd.dimension}
+                    className="rounded-2xl border p-4"
+                    style={{ borderColor: "var(--line)" }}
+                  >
+                    <p className="mb-3 text-xs font-bold" style={{ color: "var(--ink)" }}>
+                      {bd.dimension}
+                    </p>
+                    <BarList
+                      rows={bd.values.map((v) => ({
+                        key: v.label,
+                        label: v.label,
+                        value: v.value,
+                      }))}
+                      emptyMessage="No breakdown values returned."
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
 
             <div
-              className="rounded-2xl border p-4"
+              className="flex flex-1 flex-col rounded-2xl border p-4"
               style={{ borderColor: "var(--line)", backgroundColor: "var(--bg)" }}
             >
               <div className="flex items-center justify-between gap-2">
@@ -457,109 +570,6 @@ export function PostInsightsModal({
                 {post.caption?.trim() || "No caption on this post."}
               </p>
             </div>
-          </div>
-
-          {/* Right: Metrics & Breakdowns */}
-          <div className="flex flex-col gap-5 md:col-span-7">
-            {error && (
-              <div
-                role="alert"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4"
-                style={{
-                  borderColor: "var(--danger-border)",
-                  backgroundColor: "var(--danger-tint-faint)",
-                }}
-              >
-                <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <span className="mt-0.5 shrink-0" style={{ color: "var(--danger-strong)" }}>
-                    <AlertIcon className="h-4 w-4" />
-                  </span>
-                  <p className="text-xs font-semibold" style={{ color: "var(--danger-deep)" }}>
-                    {error.message}
-                  </p>
-                </div>
-                {error.kind === "expired" || error.kind === "missing_permission" ? (
-                  <ConnectAccountButton
-                    className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white"
-                    style={{ backgroundColor: "var(--danger-strong)" }}
-                  >
-                    Reconnect
-                  </ConnectAccountButton>
-                ) : (
-                  error.retryable && (
-                    <button
-                      type="button"
-                      onClick={retry}
-                      className="rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--danger-deep)]"
-                    >
-                      Retry
-                    </button>
-                  )
-                )}
-              </div>
-            )}
-
-            <div>
-              <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-                Main Metrics
-              </h4>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {mainMetrics.map((m) => (
-                  <MetricRow
-                    key={m.key}
-                    label={m.label}
-                    value={m.value}
-                    status={insights?.metricStatus[m.key]}
-                    loading={loading}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-                Advanced Metrics
-              </h4>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {advancedMetrics.map((m) => (
-                  <MetricRow
-                    key={m.key}
-                    label={m.label}
-                    value={m.value}
-                    status={insights?.metricStatus[m.key]}
-                    formatter={m.formatter}
-                    loading={loading}
-                  />
-                ))}
-              </div>
-            </div>
-
-            {insights && insights.breakdowns.length > 0 && (
-              <div className="flex flex-col gap-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: "var(--muted)" }}>
-                  Metric Breakdowns
-                </h4>
-                {insights.breakdowns.map((bd) => (
-                  <div
-                    key={bd.dimension}
-                    className="rounded-2xl border p-4"
-                    style={{ borderColor: "var(--line)" }}
-                  >
-                    <p className="mb-3 text-xs font-bold" style={{ color: "var(--ink)" }}>
-                      {bd.dimension}
-                    </p>
-                    <BarList
-                      rows={bd.values.map((v) => ({
-                        key: v.label,
-                        label: v.label,
-                        value: v.value,
-                      }))}
-                      emptyMessage="No breakdown values returned."
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       </div>
