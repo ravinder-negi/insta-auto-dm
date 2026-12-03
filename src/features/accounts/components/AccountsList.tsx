@@ -15,16 +15,17 @@ import {
   ChevronDownIcon,
   CopyIcon,
   ExternalLinkIcon,
+  GridIcon,
   LayersIcon,
   PlusIcon,
   RefreshIcon,
   TrashIcon,
+  UserIcon,
 } from "@/components/icons";
 import { useToast } from "@/components/ui/Toast";
 import { disconnectAccount, toggleAccountActive } from "@/features/accounts/actions";
 import type { NormalizedMediaItem } from "@/lib/instagram/insightsTypes";
 import { ConnectAccountButton } from "./ConnectAccountButton";
-import { AccountInsightsOverview } from "./insights/AccountInsightsOverview";
 import { AccountPostsGrid } from "./insights/AccountPostsGrid";
 import { PostInsightsModal } from "./insights/PostInsightsModal";
 
@@ -90,8 +91,8 @@ function StatusPill({ status }: { status: AccountStatus }) {
   );
 }
 
-const VALID_TABS = new Set(["account", "overview", "posts"]);
-type AccountDetailTab = "account" | "overview" | "posts";
+const VALID_TABS = new Set(["account", "posts"]);
+type AccountDetailTab = "account" | "posts";
 
 function parseTabParam(raw: string | null): AccountDetailTab {
   return raw && VALID_TABS.has(raw) ? (raw as AccountDetailTab) : "account";
@@ -383,19 +384,24 @@ export function AccountsList({
 
               {/* internal segmented tab bar */}
               <div
-                className="flex items-center gap-1.5 border-b px-7 py-3 sm:px-8"
-                style={{ borderColor: "var(--line)", backgroundColor: "var(--bg)" }}
+                className="flex items-center gap-6 border-b bg-white px-7 sm:px-8"
+                style={{ borderColor: "var(--line)" }}
                 role="tablist"
                 aria-label="Account sections"
               >
                 {(
                   [
-                    { id: "account", label: "Account" },
-                    { id: "overview", label: "Overview" },
-                    { id: "posts", label: "Posts" },
+                    { id: "account", label: "Account", icon: UserIcon, count: null },
+                    {
+                      id: "posts",
+                      label: "Posts",
+                      icon: GridIcon,
+                      count: selected.mediaCount !== null ? formatCount(selected.mediaCount) : null,
+                    },
                   ] as const
                 ).map((tab) => {
                   const isActive = activeTab === tab.id;
+                  const TabIcon = tab.icon;
                   return (
                     <button
                       key={tab.id}
@@ -406,13 +412,37 @@ export function AccountsList({
                         setActiveTab(tab.id);
                         syncUrlParams(selected.id, tab.id);
                       }}
-                      className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${
+                      className={`group relative inline-flex items-center gap-2 py-3.5 text-sm font-semibold transition-colors ${
                         isActive
-                          ? "bg-[var(--ink)] text-white"
-                          : "text-[var(--muted)] hover:bg-black/5 hover:text-[var(--ink)]"
+                          ? "text-[var(--ink)]"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
                       }`}
                     >
-                      {tab.label}
+                      <TabIcon
+                        className={`h-4 w-4 transition-colors ${
+                          isActive
+                            ? "text-[var(--primary)]"
+                            : "text-[var(--muted-soft)] group-hover:text-[var(--muted)]"
+                        }`}
+                      />
+                      <span>{tab.label}</span>
+                      {tab.count !== null && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums transition-colors ${
+                            isActive
+                              ? "bg-[var(--tint)] text-[var(--primary)]"
+                              : "bg-black/[0.04] text-[var(--muted)]"
+                          }`}
+                        >
+                          {tab.count}
+                        </span>
+                      )}
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-[var(--primary)]"
+                        />
+                      )}
                     </button>
                   );
                 })}
@@ -547,14 +577,6 @@ export function AccountsList({
                       />
                     </div>
                   </>
-                )}
-
-                {activeTab === "overview" && !selected.tokenExpired && (
-                  <AccountInsightsOverview
-                    accountId={selected.id}
-                    handle={handle}
-                    onSelectPost={setSelectedPost}
-                  />
                 )}
 
                 {activeTab === "posts" && !selected.tokenExpired && (

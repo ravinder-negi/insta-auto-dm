@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import {
   AlertIcon,
   ChatIcon,
+  ClockIcon,
+  GridIcon,
   HeartIcon,
   ImageIcon,
   LayersIcon,
@@ -23,12 +25,16 @@ import type {
 
 type MediaTypeFilter = "all" | NormalizedMediaType;
 
-const FILTER_OPTIONS: Array<{ id: MediaTypeFilter; label: string }> = [
-  { id: "all", label: "All" },
-  { id: "image", label: "Images" },
-  { id: "reel", label: "Reels" },
-  { id: "video", label: "Videos" },
-  { id: "carousel", label: "Carousels" },
+const FILTER_OPTIONS: Array<{
+  id: MediaTypeFilter;
+  label: string;
+  icon: typeof GridIcon;
+}> = [
+  { id: "all", label: "All", icon: GridIcon },
+  { id: "image", label: "Images", icon: ImageIcon },
+  { id: "reel", label: "Reels", icon: PlayIcon },
+  { id: "video", label: "Videos", icon: VideoCameraIcon },
+  { id: "carousel", label: "Carousels", icon: LayersIcon },
 ];
 
 const TYPE_META: Record<
@@ -125,49 +131,104 @@ export function AccountPostsGrid({
     limit: 24,
   });
 
+  const counts = useMemo(() => {
+    const map: Record<MediaTypeFilter, number> = {
+      all: items.length,
+      image: 0,
+      reel: 0,
+      video: 0,
+      carousel: 0,
+    };
+    for (const item of items) {
+      map[item.normalized_type] += 1;
+    }
+    return map;
+  }, [items]);
+
   const filteredItems = useMemo(() => {
     if (filter === "all") return items;
     return items.filter((item) => item.normalized_type === filter);
   }, [items, filter]);
 
+  const activeFilterOption =
+    FILTER_OPTIONS.find((opt) => opt.id === filter) ?? FILTER_OPTIONS[0];
+  const ActiveFilterIcon = activeFilterOption.icon;
+
   return (
     <div className="flex flex-col gap-5">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter posts by type">
+        <div
+          className="inline-flex flex-wrap items-center gap-1 rounded-2xl border p-1 sm:rounded-full"
+          style={{ borderColor: "var(--line)", backgroundColor: "var(--bg)" }}
+          role="group"
+          aria-label="Filter posts by type"
+        >
           {FILTER_OPTIONS.map((opt) => {
             const active = filter === opt.id;
-            return (
+            const Icon = opt.icon;
+            const count = counts[opt.id];
+            const activeFilterOption =
+    FILTER_OPTIONS.find((opt) => opt.id === filter) ?? FILTER_OPTIONS[0];
+  const ActiveFilterIcon = activeFilterOption.icon;
+
+  return (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => setFilter(opt.id)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                aria-pressed={active}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all ${
                   active
-                    ? "bg-[var(--ink)] text-white"
-                    : "bg-black/4 text-[var(--muted)] hover:bg-black/8 hover:text-[var(--ink)]"
+                    ? "bg-white text-[var(--ink)] shadow-xs ring-1 ring-black/[0.04]"
+                    : "text-[var(--muted)] hover:bg-white/60 hover:text-[var(--ink)]"
                 }`}
               >
-                {opt.label}
+                <Icon
+                  className={`h-3.5 w-3.5 transition-colors ${
+                    active ? "text-[var(--primary)]" : "text-[var(--muted-soft)]"
+                  }`}
+                />
+                <span>{opt.label}</span>
+                {!loading && items.length > 0 && (
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums ${
+                      active
+                        ? "bg-[var(--tint)] text-[var(--primary)]"
+                        : "bg-black/[0.05] text-[var(--muted)]"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <span className="text-xs font-semibold" style={{ color: "var(--muted)" }}>
+        <div className="flex items-center gap-2">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium"
+            style={{
+              borderColor: "var(--line)",
+              backgroundColor: "var(--bg)",
+              color: "var(--muted)",
+            }}
+          >
+            <ClockIcon className="h-3.5 w-3.5 text-[var(--muted-soft)]" />
             Newest first
           </span>
           <button
             type="button"
             onClick={refresh}
             disabled={loading || refreshing}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--ink)] transition-colors hover:bg-black/3 disabled:opacity-60"
+            aria-label="Refresh posts"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-white px-3.5 py-1.5 text-xs font-semibold text-[var(--ink)] shadow-2xs transition-all hover:border-[var(--muted-faint)] hover:bg-[var(--bg)] active:scale-[0.98] disabled:opacity-60"
           >
             {refreshing ? (
               <Spinner className="h-3.5 w-3.5 border-current/30 border-t-current" />
             ) : (
-              <RefreshIcon className="h-3.5 w-3.5" />
+              <RefreshIcon className="h-3.5 w-3.5 text-[var(--muted)]" />
             )}
             Refresh
           </button>
@@ -238,14 +299,77 @@ export function AccountPostsGrid({
           icon={<ImageIcon className="h-6 w-6" />}
           title="No posts found"
           description={`@${handle} doesn't have any published Instagram posts yet.`}
+          action={
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={refreshing}
+              className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-white px-4 py-2 text-xs font-semibold text-[var(--ink)] shadow-2xs transition-all hover:border-[var(--muted-faint)] hover:bg-[var(--bg)] disabled:opacity-60"
+            >
+              {refreshing ? (
+                <Spinner className="h-3.5 w-3.5 border-current/30 border-t-current" />
+              ) : (
+                <RefreshIcon className="h-3.5 w-3.5 text-[var(--muted)]" />
+              )}
+              Refresh posts
+            </button>
+          }
         />
       ) : filteredItems.length === 0 ? (
         <div
-          className="rounded-3xl border border-dashed p-8 text-center text-sm"
-          style={{ borderColor: "var(--line)", color: "var(--muted)" }}
+          className="flex flex-col items-center justify-center gap-4 rounded-3xl border border-dashed px-6 py-14 text-center"
+          style={{
+            borderColor: "var(--line)",
+            backgroundColor: "var(--bg)",
+          }}
         >
-          No {filter === "all" ? "posts" : `${filter}s`} in the loaded set.
-          {paging.hasMore && " Try loading more posts below."}
+          <div
+            className="flex h-12 w-12 items-center justify-center rounded-2xl shadow-xs ring-1 ring-black/[0.04]"
+            style={{
+              backgroundColor: "var(--tint)",
+              color: "var(--primary)",
+            }}
+          >
+            <ActiveFilterIcon className="h-5 w-5" />
+          </div>
+          <div className="max-w-sm">
+            <p
+              className="text-sm font-bold tracking-tight"
+              style={{ color: "var(--ink)" }}
+            >
+              No {filter === "all" ? "posts" : activeFilterOption.label.toLowerCase()} found
+            </p>
+            <p className="mt-1 text-xs leading-relaxed" style={{ color: "var(--muted)" }}>
+              {paging.hasMore
+                ? `None of the ${items.length} loaded posts are ${activeFilterOption.label.toLowerCase()}. Load older posts or switch back to all.`
+                : `@${handle} doesn't have any ${activeFilterOption.label.toLowerCase()} in these ${items.length} loaded posts.`}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {filter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setFilter("all")}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ink)] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-all hover:opacity-90 active:scale-[0.98]"
+              >
+                <GridIcon className="h-3.5 w-3.5" />
+                View all posts ({items.length})
+              </button>
+            )}
+            {paging.hasMore && (
+              <button
+                type="button"
+                onClick={loadMore}
+                disabled={loadingMore}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] bg-white px-4 py-2 text-xs font-semibold text-[var(--ink)] shadow-2xs transition-all hover:border-[var(--muted-faint)] hover:bg-[var(--bg)] disabled:opacity-60"
+              >
+                {loadingMore && (
+                  <Spinner className="h-3.5 w-3.5 border-current/30 border-t-current" />
+                )}
+                {loadingMore ? "Loading more…" : "Load more posts"}
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-3 sm:gap-4 lg:grid-cols-4">
