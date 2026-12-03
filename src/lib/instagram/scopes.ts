@@ -5,12 +5,14 @@ export const INSTAGRAM_SCOPES = [
   "instagram_basic",
   "instagram_manage_messages",
   "instagram_manage_comments",
+  "instagram_manage_insights",
 ] as const;
 
 const SCOPE_LABELS: Record<(typeof INSTAGRAM_SCOPES)[number], string> = {
   instagram_basic: "view your basic profile",
   instagram_manage_messages: "send DMs",
   instagram_manage_comments: "read comments",
+  instagram_manage_insights: "view account and post insights",
 };
 
 /**

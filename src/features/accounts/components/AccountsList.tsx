@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Avatar } from "@/components/ui/Avatar";
+import { CollapsibleSidePanel } from "@/components/ui/CollapsibleSidePanel";
 import { ConfirmAction } from "@/components/ui/ConfirmAction";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SearchField } from "@/components/ui/controls";
@@ -21,7 +22,11 @@ import {
 } from "@/components/icons";
 import { useToast } from "@/components/ui/Toast";
 import { disconnectAccount, toggleAccountActive } from "@/features/accounts/actions";
+import type { NormalizedMediaItem } from "@/lib/instagram/insightsTypes";
 import { ConnectAccountButton } from "./ConnectAccountButton";
+import { AccountInsightsOverview } from "./insights/AccountInsightsOverview";
+import { AccountPostsGrid } from "./insights/AccountPostsGrid";
+import { PostInsightsModal } from "./insights/PostInsightsModal";
 
 function errorMessage(err: unknown, fallback: string) {
   return err instanceof Error ? err.message : fallback;
@@ -85,6 +90,13 @@ function StatusPill({ status }: { status: AccountStatus }) {
   );
 }
 
+const VALID_TABS = new Set(["account", "overview", "posts"]);
+type AccountDetailTab = "account" | "overview" | "posts";
+
+function parseTabParam(raw: string | null): AccountDetailTab {
+  return raw && VALID_TABS.has(raw) ? (raw as AccountDetailTab) : "account";
+}
+
 export function AccountsList({
   accounts,
   now,
@@ -93,17 +105,33 @@ export function AccountsList({
   /** Captured on the server so relative times don't shift during hydration. */
   now: number;
 }) {
-  const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
-  const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
-  const [isRefreshing, startRefresh] = useTransition();
   const toast = useToast();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(() =>
+    searchParams.get("account")
+  );
+  const [activeTab, setActiveTab] = useState<AccountDetailTab>(() =>
+    parseTabParam(searchParams.get("tab"))
+  );
+  const [selectedPost, setSelectedPost] = useState<NormalizedMediaItem | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
+  const [isRefreshing, startRefresh] = useTransition();
   const toastShown = useRef(false);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function syncUrlParams(nextAccountId: string | null, nextTab: AccountDetailTab) {
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (nextAccountId) url.searchParams.set("account", nextAccountId);
+    else url.searchParams.delete("account");
+    if (nextTab !== "account") url.searchParams.set("tab", nextTab);
+    else url.searchParams.delete("tab");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+  }
 
   useEffect(() => {
     if (toastShown.current) return;
@@ -182,9 +210,12 @@ export function AccountsList({
   }
 
   return (
-    <div className="flex flex-wrap items-start gap-6">
-      {/* LEFT: account list */}
-      <div className="flex min-w-0 flex-1 basis-[320px] flex-col gap-4" style={{ maxWidth: 420 }}>
+    <CollapsibleSidePanel
+      width={420}
+      openLabel="Show accounts list"
+      closeLabel="Hide accounts list"
+      panel={
+        <div className="flex min-w-0 flex-col gap-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-2xl font-extrabold tracking-tight">Accounts</h2>
           <div className="flex items-center gap-2">
@@ -219,7 +250,11 @@ export function AccountsList({
               <button
                 key={account.id}
                 type="button"
-                onClick={() => setSelectedId(account.id)}
+                onClick={() => {
+                  setSelectedId(account.id);
+                  setSelectedPost(null);
+                  syncUrlParams(account.id, activeTab);
+                }}
                 aria-pressed={isSelected}
                 className={`flex items-center gap-3.5 rounded-3xl border p-4 text-left transition-all duration-200 hover:translate-x-1.5 ${
                   isSelected
@@ -260,9 +295,10 @@ export function AccountsList({
           Add another account
         </ConnectAccountButton>
       </div>
-
+      }
+    >
       {/* RIGHT: detail panel */}
-      <div className="min-w-0 flex-[2_1_460px]">
+      <div className="min-w-0">
         {selected && (() => {
           const handle = selected.username ?? selected.instagram_user_id;
           const pending = pendingToggleId === selected.id;
@@ -345,6 +381,43 @@ export function AccountsList({
                 </div>
               </div>
 
+              {/* internal segmented tab bar */}
+              <div
+                className="flex items-center gap-1.5 border-b px-7 py-3 sm:px-8"
+                style={{ borderColor: "var(--line)", backgroundColor: "var(--bg)" }}
+                role="tablist"
+                aria-label="Account sections"
+              >
+                {(
+                  [
+                    { id: "account", label: "Account" },
+                    { id: "overview", label: "Overview" },
+                    { id: "posts", label: "Posts" },
+                  ] as const
+                ).map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => {
+                        setActiveTab(tab.id);
+                        syncUrlParams(selected.id, tab.id);
+                      }}
+                      className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${
+                        isActive
+                          ? "bg-[var(--ink)] text-white"
+                          : "text-[var(--muted)] hover:bg-black/5 hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
               <div className="flex flex-col gap-6 p-7 sm:p-8">
                 {selected.tokenExpired && (
                   <div
@@ -374,8 +447,10 @@ export function AccountsList({
                   </div>
                 )}
 
-                {/* stats */}
-                <div className="flex flex-wrap gap-3.5">
+                {activeTab === "account" && (
+                  <>
+                    {/* stats */}
+                    <div className="flex flex-wrap gap-3.5">
                   <div className="min-w-0 flex-1 basis-[140px] rounded-[22px] p-5" style={{ backgroundColor: "var(--tint)" }}>
                     <div className="text-4xl leading-none font-extrabold tracking-tight">
                       {formatCount(selected.followersCount)}
@@ -449,33 +524,61 @@ export function AccountsList({
                   </div>
                 </div>
 
-                {/* footer */}
-                <div className="flex flex-wrap items-center justify-between gap-3.5 border-t pt-5" style={{ borderColor: "var(--line)" }}>
-                  <span className="text-sm" style={{ color: "var(--muted)" }}>
-                    Connected on {formatDate(selected.created_at)}
-                  </span>
-                  <ConfirmAction
-                    action={() => handleDisconnect(selected.id, handle)}
-                    title="Disconnect this account?"
-                    description={`@${handle} will stop listening for comments, and all its rules, DM flows, leads and comment and DM history will be permanently deleted. This can't be undone.`}
-                    confirmLabel="Disconnect"
-                    trigger={
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-2 rounded-2xl border px-5 py-2.5 text-sm font-semibold transition-colors"
-                        style={{ borderColor: "var(--danger-border)", color: "var(--danger-strong)" }}
-                      >
-                        <TrashIcon className="h-4 w-4" />
-                        Disconnect account
-                      </button>
-                    }
+                    {/* footer */}
+                    <div className="flex flex-wrap items-center justify-between gap-3.5 border-t pt-5" style={{ borderColor: "var(--line)" }}>
+                      <span className="text-sm" style={{ color: "var(--muted)" }}>
+                        Connected on {formatDate(selected.created_at)}
+                      </span>
+                      <ConfirmAction
+                        action={() => handleDisconnect(selected.id, handle)}
+                        title="Disconnect this account?"
+                        description={`@${handle} will stop listening for comments, and all its rules, DM flows, leads and comment and DM history will be permanently deleted. This can't be undone.`}
+                        confirmLabel="Disconnect"
+                        trigger={
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-2 rounded-2xl border px-5 py-2.5 text-sm font-semibold transition-colors"
+                            style={{ borderColor: "var(--danger-border)", color: "var(--danger-strong)" }}
+                          >
+                            <TrashIcon className="h-4 w-4" />
+                            Disconnect account
+                          </button>
+                        }
+                      />
+                    </div>
+                  </>
+                )}
+
+                {activeTab === "overview" && !selected.tokenExpired && (
+                  <AccountInsightsOverview
+                    accountId={selected.id}
+                    handle={handle}
+                    onSelectPost={setSelectedPost}
                   />
-                </div>
+                )}
+
+                {activeTab === "posts" && !selected.tokenExpired && (
+                  <AccountPostsGrid
+                    accountId={selected.id}
+                    handle={handle}
+                    onSelectPost={setSelectedPost}
+                  />
+                )}
               </div>
+
+              {selectedPost && !selected.tokenExpired && (
+                <PostInsightsModal
+                  accountId={selected.id}
+                  handle={handle}
+                  profilePictureUrl={selected.profilePictureUrl}
+                  post={selectedPost}
+                  onClose={() => setSelectedPost(null)}
+                />
+              )}
             </div>
           );
         })()}
       </div>
-    </div>
+    </CollapsibleSidePanel>
   );
 }
