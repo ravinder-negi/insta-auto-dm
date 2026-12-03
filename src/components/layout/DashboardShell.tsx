@@ -13,6 +13,7 @@ import {
   LayersIcon,
   LinkIcon,
   PaletteIcon,
+  SendIcon,
   SettingsIcon,
   ShareIcon,
   ShoppingBagIcon,
@@ -69,6 +70,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/accounts", label: "Accounts", icon: UsersIcon },
       { href: "/dashboard/rules", label: "AutoDMs", icon: BoltIcon },
       { href: "/dashboard/flows", label: "DM Flows", icon: LayersIcon },
+      { href: "/dashboard/broadcasts", label: "Broadcasts", icon: SendIcon },
     ],
   },
   {
