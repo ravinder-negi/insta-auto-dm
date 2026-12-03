@@ -364,3 +364,27 @@ export interface AppSettings {
   accent_color: string;
   updated_at: string;
 }
+
+/** Link-in-Bio items offered inside AutoDM & DM Flow URL/card pickers. */
+export interface LinkInBioOptions {
+  bioPageUrl: string | null;
+  links: {
+    id: string;
+    title: string;
+    subtitle: string | null;
+    url: string;
+  }[];
+  products: {
+    id: string;
+    name: string;
+    description: string | null;
+    image_url: string | null;
+    product_url: string | null;
+  }[];
+  leadMagnets: {
+    id: string;
+    title: string;
+    description: string | null;
+    url: string | null;
+  }[];
+}

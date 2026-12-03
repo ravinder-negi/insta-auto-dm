@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { DmFlowIntentMap, DmFlowStepOption, KeywordMatch } from "@/types";
+import { getLinkInBioOptions } from "@/lib/linkInBio/getLinkInBioOptions";
+import type { DmFlowIntentMap, DmFlowStepOption, KeywordMatch, LinkInBioOptions } from "@/types";
 import type { FlowWizardInitialValues } from "@/features/flows/components/wizard/FlowWizard";
 import { isValidStepTarget } from "@/features/flows/components/wizard/stepOps";
 import { MAX_FOLLOWUP_DELAY_HOURS } from "@/features/flows/components/wizard/shared";
@@ -415,6 +416,7 @@ export async function deleteFlows(ids: string[]) {
 
 export interface FlowFormData {
   accounts: { id: string; handle: string; label: string }[];
+  linkInBio: LinkInBioOptions;
   initialValues?: FlowWizardInitialValues;
 }
 
@@ -430,14 +432,16 @@ export async function getFlowFormData(
     .from("instagram_accounts")
     .select("id, username, instagram_user_id")
     .order("created_at", { ascending: false });
+  const linkInBioPromise = getLinkInBioOptions();
 
   if (!id) {
-    const { data } = await accountsPromise;
-    return { accounts: mapFlowFormAccounts(data) };
+    const [{ data }, linkInBio] = await Promise.all([accountsPromise, linkInBioPromise]);
+    return { accounts: mapFlowFormAccounts(data), linkInBio };
   }
 
-  const [{ data: accountsData }, { data: flow }, { data: steps }] = await Promise.all([
+  const [{ data: accountsData }, linkInBio, { data: flow }, { data: steps }] = await Promise.all([
     accountsPromise,
+    linkInBioPromise,
     supabase
       .from("dm_flows")
       .select(
@@ -460,6 +464,7 @@ export async function getFlowFormData(
 
   return {
     accounts: mapFlowFormAccounts(accountsData),
+    linkInBio,
     initialValues: {
       instagram_account_id: flow.instagram_account_id,
       name: flow.name,

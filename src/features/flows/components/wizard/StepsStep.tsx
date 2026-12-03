@@ -12,7 +12,9 @@ import {
 } from "@/components/icons";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { LinkInBioPicker, shouldReplaceButtonLabel } from "@/components/ui/LinkInBioPicker";
 import type { FlowStepInput } from "@/features/flows/actions";
+import type { LinkInBioOptions } from "@/types";
 import {
   ATTACHMENT_SIZE_LIMITS,
   ATTACHMENT_TYPES,
@@ -28,9 +30,11 @@ import { removeStepAt } from "./stepOps";
 export function StepsStep({
   steps,
   onChange,
+  linkInBio,
 }: {
   steps: FlowStepInput[];
   onChange: (steps: FlowStepInput[]) => void;
+  linkInBio?: LinkInBioOptions;
 }) {
   function updateStep(index: number, patch: Partial<FlowStepInput>) {
     onChange(steps.map((step, i) => (i === index ? { ...step, ...patch } : step)));
@@ -68,6 +72,7 @@ export function StepsStep({
           index={index}
           step={step}
           stepCount={steps.length}
+          linkInBio={linkInBio}
           onChange={(patch) => updateStep(index, patch)}
           onRemove={() => removeStep(index)}
         />
@@ -80,12 +85,14 @@ function StepEditor({
   index,
   step,
   stepCount,
+  linkInBio,
   onChange,
   onRemove,
 }: {
   index: number;
   step: FlowStepInput;
   stepCount: number;
+  linkInBio?: LinkInBioOptions;
   onChange: (patch: Partial<FlowStepInput>) => void;
   onRemove: () => void;
 }) {
@@ -323,6 +330,15 @@ function StepEditor({
               className={`${fieldClass} flex-1`}
             />
           </div>
+          {(step.attachment_type ?? "image") === "image" && (
+            <div className="mt-2 flex justify-end">
+              <LinkInBioPicker
+                options={linkInBio}
+                mode="image"
+                onSelectUrl={(url) => onChange({ attachment_url: url })}
+              />
+            </div>
+          )}
           {step.attachment_url && (
             <p className="mt-1.5 text-xs" style={{ color: "var(--muted-soft)" }}>
               {
@@ -383,9 +399,28 @@ function StepEditor({
                 aria-label={`Button ${buttonIndex + 1} label`}
                 className={`${fieldClass} mt-2`}
               />
-              <p className="mt-3 mb-1.5 text-sm font-semibold" style={{ color: "var(--ink)" }}>
-                When someone taps this button, open…
-              </p>
+              <div className="mt-3 mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
+                  When someone taps this button, open…
+                </p>
+                <LinkInBioPicker
+                  options={linkInBio}
+                  mode="url"
+                  onSelectUrl={(url, label) =>
+                    updateButton(buttonIndex, {
+                      url,
+                      ...(label &&
+                      shouldReplaceButtonLabel(
+                        button.label,
+                        linkInBio,
+                        BUTTON_LABEL_MAX_LENGTH
+                      )
+                        ? { label: label.slice(0, BUTTON_LABEL_MAX_LENGTH) }
+                        : {}),
+                    })
+                  }
+                />
+              </div>
               <input
                 value={button.url}
                 onChange={(event) => updateButton(buttonIndex, { url: event.target.value })}

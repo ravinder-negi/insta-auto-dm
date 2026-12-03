@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import type { RuleFormState } from "@/features/rules/actions";
+import type { LinkInBioOptions } from "@/types";
 import { WizardShell, type WizardStepMeta } from "@/components/ui/WizardShell";
 import { useInstagramMedia } from "@/lib/hooks/useInstagramMedia";
 import { AccountStep } from "./AccountStep";
@@ -116,6 +117,7 @@ export interface RuleWizardInitialValues {
 
 export function RuleWizard({
   accounts,
+  linkInBio,
   action,
   initialValues,
   submitLabel,
@@ -123,6 +125,7 @@ export function RuleWizard({
   onSuccess,
 }: {
   accounts: RuleWizardAccountOption[];
+  linkInBio?: LinkInBioOptions;
   action: (state: RuleFormState, formData: FormData) => Promise<RuleFormState>;
   initialValues?: RuleWizardInitialValues;
   submitLabel: string;
@@ -544,7 +547,7 @@ export function RuleWizard({
         )}
 
         {steps[step]?.kind === "message" && (
-          <MessageStep values={values} update={update} />
+          <MessageStep values={values} update={update} linkInBio={linkInBio} />
         )}
       </WizardShell>
     </form>

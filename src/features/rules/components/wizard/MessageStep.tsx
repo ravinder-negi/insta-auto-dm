@@ -3,6 +3,12 @@
 import { useRef, useState } from "react";
 import { SelectField, fieldClass } from "@/components/ui/controls";
 import {
+  LinkInBioPicker,
+  shouldReplaceButtonLabel,
+  type LinkInBioProductOption,
+} from "@/components/ui/LinkInBioPicker";
+import type { LinkInBioOptions } from "@/types";
+import {
   ClockIcon,
   EmojiIcon,
   InfoIcon,
@@ -45,9 +51,11 @@ const QUICK_EMOJI = [
 export function MessageStep({
   values,
   update,
+  linkInBio,
 }: {
   values: RuleWizardValues;
   update: UpdateValue;
+  linkInBio?: LinkInBioOptions;
 }) {
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [attachmentInfoOpen, setAttachmentInfoOpen] = useState(false);
@@ -178,6 +186,29 @@ export function MessageStep({
   const delayUnitLabel =
     DELAY_UNITS.find((unit) => unit.value === values.send_delay_unit)?.label ??
     "Minute";
+
+  function applyProductToCard(product: LinkInBioProductOption) {
+    update("dm_button_card_title", product.name.slice(0, CARD_TITLE_MAX_LENGTH));
+    update(
+      "dm_card_subtitle",
+      (product.description ?? "").slice(0, CARD_SUBTITLE_MAX_LENGTH)
+    );
+    update("attachment_url", product.image_url ?? "");
+    update("dm_default_action_url", product.product_url ?? "");
+    if (product.product_url) {
+      const nextButtons = values.dm_buttons.length
+        ? values.dm_buttons.map((b, i) =>
+            i === 0
+              ? {
+                  label: b.label.trim() ? b.label : "View product",
+                  url: product.product_url!,
+                }
+              : b
+          )
+        : [{ label: "View product", url: product.product_url }];
+      update("dm_buttons", nextButtons);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-7">
@@ -431,13 +462,20 @@ export function MessageStep({
 
           {hasButtons && isTemplate && (
             <div className="flex flex-col">
-              <label htmlFor="rule_card_title" className="mb-1.5 text-sm font-semibold" style={{ color: INK }}>
-                Card heading
-                <span style={{ color: ACCENT }} aria-hidden="true">
-                  {" "}
-                  *
-                </span>
-              </label>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="rule_card_title" className="text-sm font-semibold" style={{ color: INK }}>
+                  Card heading
+                  <span style={{ color: ACCENT }} aria-hidden="true">
+                    {" "}
+                    *
+                  </span>
+                </label>
+                <LinkInBioPicker
+                  options={linkInBio}
+                  mode="product-card"
+                  onSelectProduct={applyProductToCard}
+                />
+              </div>
               <div className="relative">
                 <input
                   id="rule_card_title"
@@ -463,9 +501,16 @@ export function MessageStep({
 
           {hasButtons && isTemplate && (
             <div className="flex flex-col">
-              <label htmlFor="rule_card_image" className="mb-1.5 text-sm font-semibold" style={{ color: INK }}>
-                Card image (optional)
-              </label>
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="rule_card_image" className="text-sm font-semibold" style={{ color: INK }}>
+                  Card image (optional)
+                </label>
+                <LinkInBioPicker
+                  options={linkInBio}
+                  mode="image"
+                  onSelectUrl={(url) => update("attachment_url", url)}
+                />
+              </div>
               <p className="mb-1.5 text-xs" style={{ color: MUTED }}>
                 Shown at the top of the card, above the heading — not sent as
                 a separate message. Applies with buttons either way, even in
@@ -515,9 +560,16 @@ export function MessageStep({
               </div>
 
               <div className="flex flex-col">
-                <label htmlFor="rule_default_action_url" className="mb-1.5 text-sm font-semibold" style={{ color: INK }}>
-                  Open this link when the card is tapped (optional)
-                </label>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="rule_default_action_url" className="text-sm font-semibold" style={{ color: INK }}>
+                    Open this link when the card is tapped (optional)
+                  </label>
+                  <LinkInBioPicker
+                    options={linkInBio}
+                    mode="url"
+                    onSelectUrl={(url) => update("dm_default_action_url", url)}
+                  />
+                </div>
                 <input
                   id="rule_default_action_url"
                   value={values.dm_default_action_url}
@@ -585,9 +637,28 @@ export function MessageStep({
                   </span>
                 </div>
 
-                <p className="mt-3 mb-1.5 text-sm font-semibold" style={{ color: INK }}>
-                  When someone taps this button, open…
-                </p>
+                <div className="mt-3 mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold" style={{ color: INK }}>
+                    When someone taps this button, open…
+                  </p>
+                  <LinkInBioPicker
+                    options={linkInBio}
+                    mode="url"
+                    onSelectUrl={(url, label) =>
+                      updateButton(index, {
+                        url,
+                        ...(label &&
+                        shouldReplaceButtonLabel(
+                          button.label,
+                          linkInBio,
+                          BUTTON_LABEL_MAX_LENGTH
+                        )
+                          ? { label: label.slice(0, BUTTON_LABEL_MAX_LENGTH) }
+                          : {}),
+                      })
+                    }
+                  />
+                </div>
                 <input
                   value={button.url}
                   onChange={(event) =>
@@ -621,14 +692,23 @@ export function MessageStep({
 
           {contentType === "attachment" && (
             <div className="flex flex-col">
-              <p className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: INK }}>
-                Attachment
-                <AttachmentInfoTooltip
-                  open={attachmentInfoOpen}
-                  onShow={() => setAttachmentInfoOpen(true)}
-                  onHide={() => setAttachmentInfoOpen(false)}
-                />
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: INK }}>
+                  Attachment
+                  <AttachmentInfoTooltip
+                    open={attachmentInfoOpen}
+                    onShow={() => setAttachmentInfoOpen(true)}
+                    onHide={() => setAttachmentInfoOpen(false)}
+                  />
+                </p>
+                {values.attachment_type === "image" && (
+                  <LinkInBioPicker
+                    options={linkInBio}
+                    mode="image"
+                    onSelectUrl={(url) => update("attachment_url", url)}
+                  />
+                )}
+              </div>
               <p className="mt-1 mb-2 text-xs" style={{ color: MUTED }}>
                 Sent on its own — Instagram can&apos;t send text and an
                 attachment in the same message. To send text, use a Text

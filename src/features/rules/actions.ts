@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { getLinkInBioOptions } from "@/lib/linkInBio/getLinkInBioOptions";
+import type { LinkInBioOptions } from "@/types";
 import {
   MAX_TOTAL_DELAY_SECONDS,
   followupFromMinutes,
@@ -528,6 +530,7 @@ export async function updateRule(
 
 export interface RuleFormData {
   accounts: { id: string; handle: string; label: string }[];
+  linkInBio: LinkInBioOptions;
   initialValues?: RuleWizardInitialValues;
   name?: string;
 }
@@ -544,14 +547,16 @@ export async function getRuleFormData(
     .from("instagram_accounts")
     .select("id, username, instagram_user_id")
     .order("created_at", { ascending: false });
+  const linkInBioPromise = getLinkInBioOptions();
 
   if (!id) {
-    const { data } = await accountsPromise;
-    return { accounts: mapRuleFormAccounts(data) };
+    const [{ data }, linkInBio] = await Promise.all([accountsPromise, linkInBioPromise]);
+    return { accounts: mapRuleFormAccounts(data), linkInBio };
   }
 
-  const [{ data: accountsData }, { data: rule }] = await Promise.all([
+  const [{ data: accountsData }, linkInBio, { data: rule }] = await Promise.all([
     accountsPromise,
+    linkInBioPromise,
     supabase
       .from("automation_rules")
       .select(
@@ -587,6 +592,7 @@ export async function getRuleFormData(
 
   return {
     accounts: mapRuleFormAccounts(accountsData),
+    linkInBio,
     name: rule.name,
     initialValues: {
       instagram_account_id: rule.instagram_account_id,

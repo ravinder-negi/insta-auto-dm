@@ -120,6 +120,7 @@ export function FlowFormModal({
           {data.status === "ready" && data.accounts.length > 0 && (
             <FlowWizard
               accounts={data.accounts}
+              linkInBio={data.linkInBio}
               action={isEdit ? updateFlow.bind(null, flowId as string) : createFlow}
               initialValues={data.initialValues}
               submitLabel={isEdit ? "Save changes" : "Create flow"}

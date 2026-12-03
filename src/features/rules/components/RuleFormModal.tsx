@@ -120,6 +120,7 @@ export function RuleFormModal({
           {data.status === "ready" && data.accounts.length > 0 && (
             <RuleWizard
               accounts={data.accounts}
+              linkInBio={data.linkInBio}
               action={isEdit ? updateRule.bind(null, ruleId as string) : createRule}
               initialValues={data.initialValues}
               submitLabel={isEdit ? "Save changes" : "Create AutoDM"}

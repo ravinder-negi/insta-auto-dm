@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState } from "react";
 import { WizardShell, type WizardStepMeta } from "@/components/ui/WizardShell";
 import { useInstagramMedia } from "@/lib/hooks/useInstagramMedia";
 import type { FlowFormState, FlowStepInput } from "@/features/flows/actions";
+import type { LinkInBioOptions } from "@/types";
 import { AccountStep } from "./AccountStep";
 import { SettingsStep } from "./SettingsStep";
 import { StepsStep } from "./StepsStep";
@@ -54,6 +55,7 @@ export interface FlowWizardInitialValues {
 
 export function FlowWizard({
   accounts,
+  linkInBio,
   action,
   initialValues,
   submitLabel,
@@ -61,6 +63,7 @@ export function FlowWizard({
   onSuccess,
 }: {
   accounts: FlowWizardAccountOption[];
+  linkInBio?: LinkInBioOptions;
   action: (state: FlowFormState, formData: FormData) => Promise<FlowFormState>;
   initialValues?: FlowWizardInitialValues;
   submitLabel: string;
@@ -256,7 +259,7 @@ export function FlowWizard({
           />
         )}
 
-        {step === 2 && <StepsStep steps={steps} onChange={setSteps} />}
+        {step === 2 && <StepsStep steps={steps} onChange={setSteps} linkInBio={linkInBio} />}
 
         {step === 3 && (
           <SettingsStep
