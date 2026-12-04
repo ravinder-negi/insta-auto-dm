@@ -15,6 +15,7 @@ export function NoirTemplate({
   socials,
   leadMagnets,
   products,
+  hideBranding = false,
 }: ProfileTemplateProps) {
   const brandColor = profile.brand_color || "#6366f1";
   const fontClassName = getThemeFontClassName(profile.theme_font);
@@ -218,10 +219,12 @@ export function NoirTemplate({
           </section>
         )}
 
-        <footer className="flex items-center justify-center gap-1.5 border-t border-white/10 pt-6 text-sm text-[#A9A5BA]">
-          <span>Made with</span>
-          <Logo variant="light" className="h-5" />
-        </footer>
+        {!hideBranding && (
+          <footer className="flex items-center justify-center gap-1.5 border-t border-white/10 pt-6 text-sm text-[#A9A5BA]">
+            <span>Made with</span>
+            <Logo variant="light" className="h-5" />
+          </footer>
+        )}
       </div>
     </main>
   );

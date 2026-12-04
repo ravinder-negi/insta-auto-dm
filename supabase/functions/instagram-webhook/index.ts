@@ -990,6 +990,20 @@ async function handleCommentChange(
   const delaySeconds = isPrompt ? 0 : (matchedRule.send_delay_seconds ?? 0);
 
   if (delaySeconds > LIVE_SEND_MAX_DELAY_SECONDS) {
+    const quota = await checkMonthlyDmQuota(instagramAccount.id);
+    if (!quota.allowed) {
+      await supabaseAdmin
+        .from("automation_executions")
+        .update({
+          status: "failed",
+          error_message: quota.error,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("instagram_comment_id", commentId);
+      console.warn("Monthly DM quota reached, skipping delayed comment DM:", commentId);
+      return;
+    }
+
     const sendAt = Date.now() + delaySeconds * 1000;
 
     const { error: scheduleError } = await supabaseAdmin
@@ -1055,6 +1069,7 @@ async function handleCommentChange(
   }
 
   const result = await sendRuleOrStepMessage({
+    instagramAccountId: instagramAccount.id,
     instagramUserId: instagramAccount.instagram_user_id,
     accessToken: instagramAccount.access_token,
     recipient: { comment_id: commentId },
@@ -1299,6 +1314,7 @@ async function handlePendingEmailPrompt({
     }
 
     const result = await sendRuleOrStepMessage({
+      instagramAccountId: instagramAccount.id,
       instagramUserId: instagramAccount.instagram_user_id,
       accessToken: instagramAccount.access_token,
       recipient: { id: senderId },
@@ -1428,6 +1444,7 @@ async function startDmFlow({
   }
 
   const result = await sendRuleOrStepMessage({
+    instagramAccountId: instagramAccount.id,
     instagramUserId: instagramAccount.instagram_user_id,
     accessToken: instagramAccount.access_token,
     recipient: { comment_id: commentId },
@@ -1709,6 +1726,7 @@ async function handleMessagingEvent(
   }
 
   const result = await sendRuleOrStepMessage({
+    instagramAccountId: instagramAccount.id,
     instagramUserId: instagramAccount.instagram_user_id,
     accessToken: instagramAccount.access_token,
     recipient: { id: senderId },
@@ -1913,6 +1931,20 @@ async function runInboundDmRule({
   const delaySeconds = isPrompt ? 0 : (matchedRule.send_delay_seconds ?? 0);
 
   if (delaySeconds > LIVE_SEND_MAX_DELAY_SECONDS) {
+    const quota = await checkMonthlyDmQuota(instagramAccount.id);
+    if (!quota.allowed) {
+      await supabaseAdmin
+        .from("automation_executions")
+        .update({
+          status: "failed",
+          error_message: quota.error,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("inbound_message_id", mid);
+      console.warn(`Monthly DM quota reached, skipping delayed ${label} DM:`, mid);
+      return;
+    }
+
     const sendAt = Date.now() + delaySeconds * 1000;
 
     const { error: scheduleError } = await supabaseAdmin
@@ -1968,6 +2000,7 @@ async function runInboundDmRule({
   }
 
   const result = await sendRuleOrStepMessage({
+    instagramAccountId: instagramAccount.id,
     instagramUserId: instagramAccount.instagram_user_id,
     accessToken: instagramAccount.access_token,
     recipient: { id: senderId },
@@ -2743,7 +2776,39 @@ async function sendInstagramAttachment({
  * ============================================
  */
 
+async function checkMonthlyDmQuota(
+  instagramAccountId: string,
+  needed = 1
+): Promise<{ allowed: true } | { allowed: false; error: string }> {
+  try {
+    const { data, error } = await supabaseAdmin.rpc("check_monthly_dm_quota", {
+      p_instagram_account_id: instagramAccountId,
+      p_needed: needed,
+    });
+    if (error || !Array.isArray(data) || data.length === 0) {
+      return { allowed: true };
+    }
+    const row = data[0] as {
+      allowed: boolean;
+      used_count: number;
+      max_limit: number | null;
+      plan_name: string;
+    };
+    if (!row.allowed) {
+      return {
+        allowed: false,
+        error: `Monthly DM limit reached (${row.used_count}/${row.max_limit ?? "unlimited"} on ${row.plan_name} plan).`,
+      };
+    }
+    return { allowed: true };
+  } catch (err) {
+    console.error("Monthly DM quota check failed:", err);
+    return { allowed: true };
+  }
+}
+
 async function sendRuleOrStepMessage(input: {
+  instagramAccountId?: string;
   instagramUserId: string;
   accessToken: string;
   recipient: { comment_id: string } | { id: string };
@@ -2764,6 +2829,13 @@ async function sendRuleOrStepMessage(input: {
    *  so the content is collapsed into a single send. */
   singleMessage?: boolean;
 }): Promise<{ success: true; messageId?: string } | { success: false; error: string }> {
+  if (input.instagramAccountId) {
+    const quota = await checkMonthlyDmQuota(input.instagramAccountId);
+    if (!quota.allowed) {
+      return { success: false, error: quota.error };
+    }
+  }
+
   const {
     instagramUserId,
     accessToken,

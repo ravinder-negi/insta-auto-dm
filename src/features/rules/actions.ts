@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import { getLinkInBioOptions } from "@/lib/linkInBio/getLinkInBioOptions";
 import type { LinkInBioOptions } from "@/types";
 import {
@@ -10,7 +11,10 @@ import {
 } from "@/features/rules/components/wizard/shared";
 import type { RuleWizardInitialValues } from "@/features/rules/components/wizard/RuleWizard";
 
-export type RuleFormState = { error: string } | { ok: true } | undefined;
+export type RuleFormState =
+  | { error: string; code?: "PLAN_LIMIT_REACHED" }
+  | { ok: true }
+  | undefined;
 
 const ATTACHMENT_TYPES = ["image", "video", "audio", "file"] as const;
 
@@ -451,6 +455,14 @@ async function createRuleCore(formData: FormData): Promise<RuleFormState> {
   if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "rules");
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
+
   const { data: created, error } = await supabase
     .from("automation_rules")
     .insert({

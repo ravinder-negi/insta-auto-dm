@@ -8,4 +8,5 @@ export interface ProfileTemplateProps {
   socials: ProfileSocial[];
   leadMagnets: PublicLeadMagnet[];
   products: Product[];
+  hideBranding?: boolean;
 }

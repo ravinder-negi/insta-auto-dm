@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { SignOutDialog } from "./SignOutDialog";
-import { ChevronDownIcon, SignOutIcon } from "@/components/icons";
+import { useBilling } from "@/components/billing/BillingProvider";
+import { ChevronDownIcon, SignOutIcon, SparkleIcon } from "@/components/icons";
 
 export function UserMenu({
   userEmail,
@@ -17,6 +18,7 @@ export function UserMenu({
   const name = displayName || userEmail;
   const [open, setOpen] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const { openPlanModal } = useBilling();
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -70,6 +72,18 @@ export function UserMenu({
             </div>
           </div>
           <div className="my-1 h-px bg-black/6 dark:bg-white/8" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              openPlanModal();
+            }}
+            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
+          >
+            <SparkleIcon className="h-4 w-4 text-[var(--primary)] dark:text-indigo-400" />
+            Plan &amp; billing
+          </button>
           <button
             type="button"
             role="menuitem"

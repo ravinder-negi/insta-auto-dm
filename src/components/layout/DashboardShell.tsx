@@ -12,16 +12,21 @@ import {
   HomeIcon,
   LayersIcon,
   LinkIcon,
+  LockIcon,
   PaletteIcon,
   SendIcon,
   SettingsIcon,
   ShareIcon,
+  ShieldIcon,
   ShoppingBagIcon,
   SignOutIcon,
+  SparkleIcon,
   UserIcon,
   UsersIcon,
 } from "@/components/icons";
 import { SignOutDialog } from "./SignOutDialog";
+import { BillingProvider, useBilling } from "@/components/billing/BillingProvider";
+import type { Plan } from "@/types";
 // import { ThemeToggle } from "./ThemeToggle";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Logo } from "@/components/ui/Logo";
@@ -57,7 +62,16 @@ function readDockOpen(): boolean {
   }
 }
 
-type NavGroup = { label: string | null; links: { href: string; label: string; icon: typeof HomeIcon }[] };
+type GatedFeatureKey = "allow_broadcasts" | "allow_lead_magnets" | "allow_products";
+
+type NavLink = {
+  href: string;
+  label: string;
+  icon: typeof HomeIcon;
+  featureKey?: GatedFeatureKey;
+};
+
+type NavGroup = { label: string | null; links: NavLink[] };
 
 const NAV_GROUPS: NavGroup[] = [
   {
@@ -70,7 +84,12 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/accounts", label: "Accounts", icon: UsersIcon },
       { href: "/dashboard/rules", label: "AutoDMs", icon: BoltIcon },
       { href: "/dashboard/flows", label: "DM Flows", icon: LayersIcon },
-      { href: "/dashboard/broadcasts", label: "Broadcasts", icon: SendIcon },
+      {
+        href: "/dashboard/broadcasts",
+        label: "Broadcasts",
+        icon: SendIcon,
+        featureKey: "allow_broadcasts",
+      },
     ],
   },
   {
@@ -79,8 +98,18 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/dashboard/profile", label: "Creator profile", icon: UserIcon },
       { href: "/dashboard/links", label: "Links", icon: LinkIcon },
       { href: "/dashboard/socials", label: "Social accounts", icon: ShareIcon },
-      { href: "/dashboard/lead-magnets", label: "Lead magnets", icon: GiftIcon },
-      { href: "/dashboard/products", label: "Products", icon: ShoppingBagIcon },
+      {
+        href: "/dashboard/lead-magnets",
+        label: "Lead magnets",
+        icon: GiftIcon,
+        featureKey: "allow_lead_magnets",
+      },
+      {
+        href: "/dashboard/products",
+        label: "Products",
+        icon: ShoppingBagIcon,
+        featureKey: "allow_products",
+      },
       { href: "/dashboard/theme", label: "Design", icon: PaletteIcon },
     ],
   },
@@ -122,11 +151,19 @@ export function DashboardShell({
   children,
   userEmail,
   displayName,
+  isAdmin = false,
+  plans = [],
+  currentPlan = null,
+  currentPlanId = null,
   signOutAction,
 }: {
   children: ReactNode;
   userEmail: string;
   displayName: string | null;
+  isAdmin?: boolean;
+  plans?: Plan[];
+  currentPlan?: Plan | null;
+  currentPlanId?: string | null;
   signOutAction: () => Promise<void>;
 }) {
   const pathname = usePathname();
@@ -210,12 +247,23 @@ export function DashboardShell({
         </button>
 
         <div
-          className={`flex min-h-0 flex-1 flex-col ${collapsed ? "" : "sidebar-scrollbar overflow-y-auto"}`}
+          className={`flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto ${
+            collapsed
+              ? "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              : "sidebar-scrollbar"
+          }`}
         >
           <nav className="flex flex-1 flex-col gap-1 px-3 pt-2 pb-4">
             {NAV_GROUPS.map((group, groupIndex) => {
               const label = group.label;
               const isCollapsed = !collapsed && label ? Boolean(collapsedGroups[label]) : false;
+              const links =
+                isAdmin && groupIndex === NAV_GROUPS.length - 1
+                  ? [
+                      ...group.links,
+                      { href: "/dashboard/admin/plans", label: "Admin", icon: ShieldIcon },
+                    ]
+                  : group.links;
 
               return (
                 <div
@@ -224,7 +272,7 @@ export function DashboardShell({
                     groupIndex === 0
                       ? ""
                       : collapsed
-                        ? "mt-2 flex justify-center border-t border-white/10 pt-2"
+                        ? "mt-1.5 flex justify-center border-t border-white/10 pt-1.5"
                         : "mt-4 border-t border-white/10 pt-4"
                   }
                 >
@@ -245,25 +293,16 @@ export function DashboardShell({
                   )}
                   {!isCollapsed && (
                     <div className={`flex flex-col gap-1 ${collapsed ? "items-center" : ""}`}>
-                      {group.links.map((link) => {
-                        const active = isNavLinkActive(link.href, activePath);
-                        return (
-                          <Link
-                            key={link.href}
-                            href={link.href}
-                            onClick={() => navigate(link.href)}
-                            aria-current={active ? "page" : undefined}
-                            title={collapsed ? link.label : undefined}
-                            className={`group ${dockItemBase} ${active ? dockItemActive : dockItemInactive} ${
-                              collapsed ? "h-11 w-11 justify-center" : "px-4 py-3"
-                            }`}
-                          >
-                            <link.icon className="h-5 w-5 shrink-0" />
-                            {!collapsed && link.label}
-                            {collapsed && <DockTooltip label={link.label} />}
-                          </Link>
-                        );
-                      })}
+                      {links.map((link) => (
+                        <SidebarNavItem
+                          key={link.href}
+                          link={link}
+                          active={isNavLinkActive(link.href, activePath)}
+                          collapsed={collapsed}
+                          onNavigate={navigate}
+                          onCloseMobile={() => setMobileNavOpen(false)}
+                        />
+                      ))}
                     </div>
                   )}
                 </div>
@@ -278,6 +317,7 @@ export function DashboardShell({
 
   return (
     <ToastProvider>
+      <BillingProvider plans={plans} currentPlan={currentPlan} currentPlanId={currentPlanId}>
       <div
         className="dashboard-theme relative flex h-dvh min-h-0 overflow-hidden"
         style={{ backgroundColor: "var(--background)", color: "var(--foreground)" }}
@@ -289,17 +329,20 @@ export function DashboardShell({
           style={{ backgroundColor: "var(--ink)" }}
         >
           {sidebarContent(!dockOpen)}
-          <button
-            type="button"
-            onClick={() => setConfirmingSignOut(true)}
-            title={dockOpen ? undefined : "Sign out"}
-            className={`flex shrink-0 items-center gap-3 border-t border-white/10 px-3 py-3.5 text-sm font-semibold text-[var(--muted-faint)] transition-colors hover:bg-white/10 hover:text-white ${
-              dockOpen ? "" : "justify-center"
-            }`}
-          >
-            <SignOutIcon className="h-4 w-4 shrink-0" />
-            {dockOpen && "Sign out"}
-          </button>
+          <div className="shrink-0 border-t border-white/10">
+            <DockUpgradeButton collapsed={!dockOpen} />
+            <button
+              type="button"
+              onClick={() => setConfirmingSignOut(true)}
+              title={dockOpen ? undefined : "Sign out"}
+              className={`flex w-full items-center gap-3 border-t border-white/10 px-3 py-3.5 text-sm font-semibold text-[var(--muted-faint)] transition-colors hover:bg-white/10 hover:text-white ${
+                dockOpen ? "" : "justify-center"
+              }`}
+            >
+              <SignOutIcon className="h-4 w-4 shrink-0" />
+              {dockOpen && "Sign out"}
+            </button>
+          </div>
         </aside>
 
         <SignOutDialog
@@ -326,6 +369,7 @@ export function DashboardShell({
                 <CloseIcon className="h-4 w-4" />
               </button>
               {sidebarContent(false)}
+              <MobileUpgradeButton onOpen={() => setMobileNavOpen(false)} />
             </div>
           </div>
         )}
@@ -369,7 +413,110 @@ export function DashboardShell({
           </main>
         </div>
       </div>
+      </BillingProvider>
     </ToastProvider>
+  );
+}
+
+function SidebarNavItem({
+  link,
+  active,
+  collapsed,
+  onNavigate,
+  onCloseMobile,
+}: {
+  link: NavLink;
+  active: boolean;
+  collapsed: boolean;
+  onNavigate: (href: string) => void;
+  onCloseMobile: () => void;
+}) {
+  const { currentPlan, openPlanModal } = useBilling();
+  const isLocked = Boolean(
+    link.featureKey && currentPlan && !currentPlan.limits[link.featureKey]
+  );
+
+  if (isLocked) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          onCloseMobile();
+          openPlanModal();
+        }}
+        title={collapsed ? `${link.label} (Upgrade required)` : undefined}
+        className={`group ${dockItemBase} cursor-pointer text-[#8F8AA3] hover:bg-white/5 hover:text-white ${
+          collapsed ? "h-10 w-10 justify-center" : "w-full px-4 py-3 text-left"
+        }`}
+      >
+        <span className="relative flex shrink-0 items-center justify-center">
+          <link.icon className="h-5 w-5 opacity-75" />
+          {collapsed && (
+            <LockIcon className="absolute -top-1 -right-1.5 h-3 w-3 text-amber-300" />
+          )}
+        </span>
+        {!collapsed && (
+          <>
+            <span className="truncate opacity-80">{link.label}</span>
+            <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-300 uppercase">
+              <LockIcon className="h-2.5 w-2.5" />
+              Pro
+            </span>
+          </>
+        )}
+        {collapsed && <DockTooltip label={`${link.label} (Pro)`} />}
+      </button>
+    );
+  }
+
+  return (
+    <Link
+      href={link.href}
+      onClick={() => onNavigate(link.href)}
+      aria-current={active ? "page" : undefined}
+      title={collapsed ? link.label : undefined}
+      className={`group ${dockItemBase} ${active ? dockItemActive : dockItemInactive} ${
+        collapsed ? "h-10 w-10 justify-center" : "px-4 py-3"
+      }`}
+    >
+      <link.icon className="h-5 w-5 shrink-0" />
+      {!collapsed && link.label}
+      {collapsed && <DockTooltip label={link.label} />}
+    </Link>
+  );
+}
+
+function DockUpgradeButton({ collapsed }: { collapsed: boolean }) {
+  const { openPlanModal } = useBilling();
+  return (
+    <button
+      type="button"
+      onClick={openPlanModal}
+      title={collapsed ? "Upgrade plan" : undefined}
+      className={`flex w-full items-center gap-3 px-3 py-3 text-sm font-semibold text-amber-300 transition-colors hover:bg-white/10 hover:text-amber-200 ${
+        collapsed ? "justify-center" : ""
+      }`}
+    >
+      <SparkleIcon className="h-4 w-4 shrink-0" />
+      {!collapsed && "Upgrade plan"}
+    </button>
+  );
+}
+
+function MobileUpgradeButton({ onOpen }: { onOpen: () => void }) {
+  const { openPlanModal } = useBilling();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onOpen();
+        openPlanModal();
+      }}
+      className="flex shrink-0 items-center gap-3 border-t border-white/10 px-4 py-3.5 text-sm font-semibold text-amber-300 transition-colors hover:bg-white/10 hover:text-amber-200"
+    >
+      <SparkleIcon className="h-4 w-4 shrink-0" />
+      Upgrade plan
+    </button>
   );
 }
 

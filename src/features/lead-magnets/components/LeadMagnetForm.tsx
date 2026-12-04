@@ -5,6 +5,7 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { acceptFor, prepareUpload } from "@/lib/storage/uploadRules";
 import { useToast } from "@/components/ui/Toast";
+import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
 import { DocumentIcon, TrashIcon, UploadIcon } from "@/components/icons";
 import type { LeadMagnetFormState } from "@/features/lead-magnets/actions";
 
@@ -98,12 +99,7 @@ export function LeadMagnetForm({
   return (
     <form action={formAction} className="flex flex-col gap-4.5">
       {state && "error" in state && (
-        <p
-          role="alert"
-          className="rounded-2xl border-[1.5px] border-[var(--danger-border)] bg-[var(--danger-tint-faint)] px-3.5 py-2.5 text-sm font-semibold text-[var(--danger-deep)]"
-        >
-          {state.error}
-        </p>
+        <PlanLimitNotice error={state.error} code={state.code} />
       )}
 
       <Field label="Title" htmlFor="title">

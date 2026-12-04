@@ -6,6 +6,7 @@ import {
   INSTAGRAM_GRAPH_BASE_URL,
 } from "@/lib/instagram/config";
 import { ONBOARDING_PATH, pendingOnboardingStep } from "@/lib/auth/onboarding";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import {
   debugTokenUserId,
   grantedScopes,
@@ -224,6 +225,24 @@ export async function GET(request: NextRequest) {
         `${names} is already connected to another DMLink login. ` +
           "Disconnect it there first.",
       );
+    }
+
+    const { data: ownRows, error: ownError } = await admin
+      .from("instagram_accounts")
+      .select("instagram_user_id")
+      .eq("profile_id", user.id);
+
+    if (ownError) {
+      throw new Error(ownError.message);
+    }
+
+    const ownAccountIds = new Set((ownRows ?? []).map((row) => row.instagram_user_id));
+    const newAccountsCount = accounts.filter((account) => !ownAccountIds.has(account.id)).length;
+    if (newAccountsCount > 0) {
+      const limitCheck = await checkPlanLimit(user.id, "accounts", { needed: newAccountsCount });
+      if (!limitCheck.allowed) {
+        throw new ConnectError(limitCheck.error);
+      }
     }
 
     const now = new Date().toISOString();

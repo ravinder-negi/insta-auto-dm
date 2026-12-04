@@ -226,6 +226,7 @@ export function FlowWizard({
         cancelHref={onCancel ? undefined : "/dashboard/flows"}
         onCancel={onCancel}
         error={state && "error" in state ? state.error : undefined}
+        errorCode={state && "error" in state ? state.code : undefined}
       >
         {step === 0 && (
           <AccountStep

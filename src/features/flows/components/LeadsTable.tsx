@@ -5,9 +5,12 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   DownloadIcon,
+  LockIcon,
   MailIcon,
   SearchIcon,
 } from "@/components/icons";
+import { useBilling } from "@/components/billing/BillingProvider";
+import { useToast } from "@/components/ui/Toast";
 import { formatDate, formatTime } from "@/lib/utils/format";
 import { toCsv } from "./leadsCsv";
 
@@ -56,6 +59,9 @@ export function LeadsTable({
   leads: LeadRow[];
   flowName: string;
 }) {
+  const { currentPlan, openPlanModal } = useBilling();
+  const toast = useToast();
+  const canExportCsv = currentPlan ? Boolean(currentPlan.limits.allow_csv_export) : true;
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
 
@@ -97,10 +103,23 @@ export function LeadsTable({
 
           <button
             type="button"
-            onClick={() => downloadCsv(leads, flowName)}
-            className="inline-flex min-h-[46px] shrink-0 cursor-pointer items-center gap-2 rounded-full bg-[var(--primary)] px-5 text-sm font-bold text-white shadow-[0_8px_20px_-8px_var(--primary)] transition-transform hover:-translate-y-0.5 active:translate-y-0"
+            onClick={() => {
+              if (!canExportCsv) {
+                toast.info(
+                  `CSV lead export is not included in the ${currentPlan?.name ?? "Free"} plan.`
+                );
+                openPlanModal();
+                return;
+              }
+              downloadCsv(leads, flowName);
+            }}
+            className={`inline-flex min-h-[46px] shrink-0 cursor-pointer items-center gap-2 rounded-full px-5 text-sm font-bold transition-transform hover:-translate-y-0.5 active:translate-y-0 ${
+              canExportCsv
+                ? "bg-[var(--primary)] text-white shadow-[0_8px_20px_-8px_var(--primary)]"
+                : "border-[1.5px] border-[var(--line)] bg-white text-[var(--ink)] hover:border-[var(--primary)]"
+            }`}
           >
-            <DownloadIcon className="h-4 w-4" />
+            {canExportCsv ? <DownloadIcon className="h-4 w-4" /> : <LockIcon className="h-4 w-4 text-[var(--primary)]" />}
             Export CSV
           </button>
         </div>

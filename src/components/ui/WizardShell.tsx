@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from "@/components/icons";
+import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
 
 export interface WizardStepMeta {
   title: string;
@@ -27,6 +28,7 @@ export function WizardShell({
   cancelHref,
   onCancel,
   error,
+  errorCode,
   stepValid,
   onStepSelect,
   children,
@@ -46,6 +48,7 @@ export function WizardShell({
   /** Renders cancel as a button — used when the wizard runs inside a modal. */
   onCancel?: () => void;
   error?: string;
+  errorCode?: string;
   /** Per-step completeness, same order as `steps`. Enables clicking the rail:
    *  a step is reachable only once every step before it is valid, so a user
    *  can't jump ahead past unfinished info. Going back is always allowed. */
@@ -149,12 +152,11 @@ export function WizardShell({
         </div>
 
         {error && (
-          <p
-            className="animate-fade-in-up mt-5 rounded-xl border px-3.5 py-2.5 text-sm font-semibold"
-            style={{ borderColor: "var(--danger-border)", backgroundColor: "var(--danger-tint-faint)", color: "var(--danger-deep)" }}
-          >
-            {error}
-          </p>
+          <PlanLimitNotice
+            error={error}
+            code={errorCode}
+            className="animate-fade-in-up mt-5 rounded-xl border px-3.5 py-2.5 text-sm font-semibold text-[var(--danger-deep)] border-[var(--danger-border)] bg-[var(--danger-tint-faint)]"
+          />
         )}
       </div>
 

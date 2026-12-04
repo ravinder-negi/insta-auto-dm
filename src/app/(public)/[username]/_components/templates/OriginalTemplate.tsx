@@ -16,6 +16,7 @@ export function OriginalTemplate({
   socials,
   leadMagnets,
   products,
+  hideBranding = false,
 }: ProfileTemplateProps) {
   const brandColor = profile.brand_color || "#6366f1";
   const fontClassName = getThemeFontClassName(profile.theme_font);
@@ -301,10 +302,12 @@ export function OriginalTemplate({
             </section>
           )}
 
-          <footer className="flex items-center justify-center gap-1.5 border-t border-black/5 pt-6 text-sm text-[var(--muted)]">
-            <span>Made with</span>
-            <Logo variant="dark" className="h-5" />
-          </footer>
+          {!hideBranding && (
+            <footer className="flex items-center justify-center gap-1.5 border-t border-black/5 pt-6 text-sm text-[var(--muted)]">
+              <span>Made with</span>
+              <Logo variant="dark" className="h-5" />
+            </footer>
+          )}
         </div>
       </div>
     </main>

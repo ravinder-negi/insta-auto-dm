@@ -502,6 +502,7 @@ export function RuleWizard({
         cancelHref={onCancel ? undefined : "/dashboard/rules"}
         onCancel={onCancel}
         error={state && "error" in state ? state.error : undefined}
+        errorCode={state && "error" in state ? state.code : undefined}
       >
         {steps[step]?.kind === "trigger" && (
           <TriggerStep

@@ -2,11 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import { isHttpUrl } from "@/lib/validation/fields";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { LeadMagnetFormInitialValues } from "@/features/lead-magnets/components/LeadMagnetForm";
 
-export type LeadMagnetFormState = { error: string } | { ok: true } | undefined;
+export type LeadMagnetFormState =
+  | { error: string; code?: "PLAN_LIMIT_REACHED" }
+  | { ok: true }
+  | undefined;
 
 
 interface LeadMagnetFields {
@@ -54,6 +58,9 @@ async function createLeadMagnetCore(formData: FormData): Promise<LeadMagnetFormS
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "lead_magnets");
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
   const { data: last } = await supabase
     .from("lead_magnets")

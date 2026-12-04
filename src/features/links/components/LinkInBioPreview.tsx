@@ -36,6 +36,7 @@ export function LinkInBioPreview({
   buttonStyle = "rounded",
   layout = "center",
   template = "original",
+  hideBranding = false,
 }: {
   brandColor: string;
   avatarUrl?: string | null;
@@ -48,6 +49,7 @@ export function LinkInBioPreview({
   buttonStyle?: ThemeButtonStyle;
   layout?: ThemeLayout;
   template?: ThemeTemplate;
+  hideBranding?: boolean;
 }) {
   const fontClassName = getThemeFontClassName(themeFont);
   const buttonRadiusClass = getButtonRadiusClass(buttonStyle);
@@ -164,9 +166,11 @@ export function LinkInBioPreview({
           </div>
         )}
 
-        <p className={`relative mt-7 text-[11px] opacity-70 ${mutedClass}`}>
-          Made with ⚡ DMLink
-        </p>
+        {!hideBranding && (
+          <p className={`relative mt-7 text-[11px] opacity-70 ${mutedClass}`}>
+            Made with ⚡ DMLink
+          </p>
+        )}
       </div>
     </div>
   );

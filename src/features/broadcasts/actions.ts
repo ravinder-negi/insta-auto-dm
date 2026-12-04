@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import {
   BUTTON_LABEL_MAX_LENGTH,
   CARD_SUBTITLE_MAX_LENGTH,
@@ -12,7 +13,10 @@ import {
   type RuleButtonValue,
 } from "@/features/rules/components/wizard/shared";
 
-export type BroadcastFormState = { error: string } | { ok: true; count: number } | undefined;
+export type BroadcastFormState =
+  | { error: string; code?: "PLAN_LIMIT_REACHED" }
+  | { ok: true; count: number }
+  | undefined;
 
 function readBroadcastButtons(formData: FormData): RuleButtonValue[] | { error: string } {
   const raw = String(formData.get("buttons") ?? "").trim();
@@ -107,6 +111,25 @@ export async function createBroadcast(
   }
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "broadcasts");
+  if (!limitCheck.allowed) {
+    return { error: limitCheck.error, code: limitCheck.code };
+  }
+
+  const audienceCount = await getAudienceCount(accountId);
+  if (audienceCount > 0) {
+    const dmQuota = await checkPlanLimit(user.id, "monthly_dms", {
+      needed: audienceCount,
+    });
+    if (!dmQuota.allowed) {
+      return { error: dmQuota.error, code: dmQuota.code };
+    }
+  }
 
   // Insert draft broadcast.
   const { data: broadcast, error: insertError } = await supabase

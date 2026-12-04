@@ -3,6 +3,9 @@ import { signOut } from "@/features/auth/actions/login";
 import { createClient } from "@/lib/supabase/server";
 import { SignOutButton } from "@/components/layout/SignOutButton";
 import { DeleteAccountButton } from "@/features/settings/components/DeleteAccountButton";
+import { ManagePlanButton } from "@/components/billing/ManagePlanButton";
+import { getMonthlyDmUsage } from "@/lib/billing/limits";
+import { getUserBillingContext } from "@/lib/billing/plans";
 import { formatDate } from "@/lib/utils/format";
 import { Avatar } from "@/components/ui/Avatar";
 import { ArrowRightIcon, InstagramIcon } from "@/components/icons";
@@ -11,19 +14,43 @@ import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/link
 export default async function SettingsPage() {
   const supabase = await createClient();
 
-  const [
-    {
-      data: { user },
-    },
-    { count: accountCount },
-    { count: ruleCount },
-  ] = await Promise.all([
-    supabase.auth.getUser(),
-    supabase
-      .from("instagram_accounts")
-      .select("id", { count: "exact", head: true }),
-    supabase.from("automation_rules").select("id", { count: "exact", head: true }),
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const [accountRowsResult, billing, monthlyDmCount] = await Promise.all([
+    user
+      ? supabase.from("instagram_accounts").select("id").eq("profile_id", user.id)
+      : Promise.resolve({ data: [] as { id: string }[] }),
+    user ? getUserBillingContext(user.id) : Promise.resolve(null),
+    user ? getMonthlyDmUsage(user.id) : Promise.resolve(0),
   ]);
+
+  const accountIds = (accountRowsResult.data ?? []).map((row) => row.id);
+  const accountCount = accountIds.length;
+
+  const [{ count: ruleCount }, { count: flowCount }] =
+    accountIds.length > 0
+      ? await Promise.all([
+          supabase
+            .from("automation_rules")
+            .select("id", { count: "exact", head: true })
+            .in("instagram_account_id", accountIds),
+          supabase
+            .from("dm_flows")
+            .select("id", { count: "exact", head: true })
+            .in("instagram_account_id", accountIds),
+        ])
+      : [{ count: 0 }, { count: 0 }];
+
+  const currentPlan = billing?.currentPlan;
+  const subscription = billing?.subscription ?? null;
+  const isEntitledSub =
+    subscription?.status === "active" || subscription?.status === "trialing";
+  const maxAccounts = currentPlan?.limits?.max_accounts;
+  const maxRules = currentPlan?.limits?.max_rules;
+  const maxFlows = currentPlan?.limits?.max_flows;
+  const maxMonthlyDms = currentPlan?.limits?.max_monthly_dms;
 
   const email = user?.email ?? "";
 
@@ -112,6 +139,48 @@ export default async function SettingsPage() {
             <ThemeSwitch />
           </SettingsCard>
           */}
+
+          <SettingsCard title="Plan">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="m-0 text-sm text-[var(--muted)]">
+                You&apos;re currently on the{" "}
+                <strong className="text-[var(--ink)]">{currentPlan?.name ?? "Free"}</strong> plan
+                {isEntitledSub && subscription?.billing_cycle
+                  ? ` (${subscription.billing_cycle})`
+                  : ""}
+                .
+              </p>
+              {subscription && subscription.status !== "active" && (
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
+                    subscription.status === "trialing"
+                      ? "bg-[var(--tint)] text-[var(--primary)]"
+                      : "bg-[var(--danger-tint)] text-[var(--danger-deep)]"
+                  }`}
+                >
+                  {subscription.status.replace("_", " ")}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs text-[var(--muted)]">
+              <span className="rounded-full bg-[var(--bg)] px-3 py-1 font-semibold">
+                Accounts: {accountCount} / {maxAccounts ?? "Unlimited"}
+              </span>
+              <span className="rounded-full bg-[var(--bg)] px-3 py-1 font-semibold">
+                AutoDMs: {ruleCount ?? 0} / {maxRules ?? "Unlimited"}
+              </span>
+              <span className="rounded-full bg-[var(--bg)] px-3 py-1 font-semibold">
+                DM flows: {flowCount ?? 0} / {maxFlows ?? "Unlimited"}
+              </span>
+              <span className="rounded-full bg-[var(--bg)] px-3 py-1 font-semibold">
+                Monthly DMs: {monthlyDmCount.toLocaleString()} /{" "}
+                {maxMonthlyDms !== null && maxMonthlyDms !== undefined
+                  ? maxMonthlyDms.toLocaleString()
+                  : "Unlimited"}
+              </span>
+            </div>
+            <ManagePlanButton />
+          </SettingsCard>
 
           <SettingsCard title="Instagram">
             <p className="m-0 text-sm text-[var(--muted)]">

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { acceptFor, prepareUpload } from "@/lib/storage/uploadRules";
 import { LinkInBioPreview } from "./LinkInBioPreview";
 import { useToast } from "@/components/ui/Toast";
+import { useBilling } from "@/components/billing/BillingProvider";
 import { ChevronDownIcon } from "@/components/icons";
 import { ICON_OPTIONS } from "@/features/links/linkTypeIcons";
 import type { LinkFormState } from "@/features/links/actions";
@@ -91,6 +92,8 @@ export function LinkForm({
   bare?: boolean;
 }) {
   const toast = useToast();
+  const { currentPlan } = useBilling();
+  const hideBranding = Boolean(currentPlan?.limits?.remove_branding);
   const [state, formAction, pending] = useActionState<LinkFormState, FormData>(
     action,
     undefined
@@ -336,6 +339,7 @@ export function LinkForm({
                   is_featured: isFeatured,
                 },
               ]}
+              hideBranding={hideBranding}
             />
           </div>
         </div>

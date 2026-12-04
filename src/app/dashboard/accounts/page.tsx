@@ -5,6 +5,7 @@ import { AccountsHero } from "@/features/accounts/components/AccountsHero";
 import { AccountsList, type AccountRow } from "@/features/accounts/components/AccountsList";
 import { fetchInstagramProfileStats } from "@/lib/instagram/profile";
 import { getOwnAccountTokens, type AccountToken } from "@/lib/instagram/tokens";
+import { ManagePlanButton } from "@/components/billing/ManagePlanButton";
 
 export default async function AccountsPage(
   props: PageProps<"/dashboard/accounts">
@@ -107,12 +108,13 @@ export default async function AccountsPage(
       />
 
       {(connectError || error) && (
-        <p
-          className="rounded-xl border px-4 py-3 text-sm font-semibold"
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-semibold"
           style={{ borderColor: "var(--danger-border)", backgroundColor: "var(--danger-tint-faint)", color: "var(--danger-deep)" }}
         >
-          {connectError ?? error?.message}
-        </p>
+          <span>{connectError ?? error?.message}</span>
+          {connectError?.includes("Upgrade your") && <ManagePlanButton />}
+        </div>
       )}
 
       <AccountsList accounts={accounts} now={currentTimestamp()} />

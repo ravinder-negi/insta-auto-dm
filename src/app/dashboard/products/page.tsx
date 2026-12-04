@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getUserBillingContext } from "@/lib/billing/plans";
+import { PlanFeatureGate } from "@/components/billing/PlanFeatureGate";
 import { ExternalLinkIcon, PlusIcon } from "@/components/icons";
 import { NewProductButton } from "@/features/products/components/NewProductButton";
 import { ProductsList } from "@/features/products/components/ProductsList";
@@ -18,6 +20,17 @@ export default async function ProductsPage() {
 
   if (!user) {
     redirect("/login");
+  }
+
+  const billing = await getUserBillingContext(user.id);
+  if (!billing.currentPlan.limits.allow_products) {
+    return (
+      <PlanFeatureGate
+        featureName="Products"
+        planName={billing.currentPlan.name}
+        description="Showcase digital or physical products with pricing and buy links on your link-in-bio page."
+      />
+    );
   }
 
   const { data: profile } = await supabase

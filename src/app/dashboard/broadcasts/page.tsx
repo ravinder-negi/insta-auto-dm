@@ -1,4 +1,7 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getUserBillingContext } from "@/lib/billing/plans";
+import { PlanFeatureGate } from "@/components/billing/PlanFeatureGate";
 import { AutomationHero } from "@/components/ui/AutomationHero";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { primaryButtonClass } from "@/components/ui/styles";
@@ -8,6 +11,24 @@ import { BroadcastsTable, type BroadcastRow } from "@/features/broadcasts/compon
 
 export default async function BroadcastsPage() {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const billing = await getUserBillingContext(user.id);
+  if (!billing.currentPlan.limits.allow_broadcasts) {
+    return (
+      <PlanFeatureGate
+        featureName="Broadcast DMs"
+        planName={billing.currentPlan.name}
+        description="Send targeted bulk DMs to everyone inside your 24-hour messaging window."
+      />
+    );
+  }
 
   const [{ data: broadcastData }, { data: accountsData }] = await Promise.all([
     supabase

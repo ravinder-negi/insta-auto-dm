@@ -2,7 +2,9 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ArrowLeftIcon, EyeIcon, ChartIcon } from "@/components/icons";
+import { ArrowLeftIcon, EyeIcon, ChartIcon, LockIcon } from "@/components/icons";
+import { ManagePlanButton } from "@/components/billing/ManagePlanButton";
+import { getUserBillingContext } from "@/lib/billing/plans";
 import { BarList, type BarListRow } from "@/features/analytics/components/BarList";
 import { ChartCard, StatTile } from "@/features/analytics/components/chart-primitives";
 import { compactNumber, trendFor } from "@/features/analytics/lib/metrics";
@@ -71,6 +73,7 @@ export default async function AnalyticsPage() {
     { data: socialRows },
     { data: profile },
     requestHeaders,
+    billing,
   ] = await Promise.all([
     supabase.rpc("link_in_bio_rollup"),
     supabase
@@ -97,7 +100,10 @@ export default async function AnalyticsPage() {
       username: string | null;
     }>(),
     headers(),
+    getUserBillingContext(user.id),
   ]);
+
+  const hasFullAnalytics = Boolean(billing.currentPlan.limits.full_analytics);
 
   if (rollupError) {
     console.error("[link-in-bio analytics] rollup failed:", rollupError.message);
@@ -183,88 +189,111 @@ export default async function AnalyticsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${hasFullAnalytics ? "xl:grid-cols-4" : ""}`}>
           <StatTile
-            label="Profile views"
+            label="Profile views (7d)"
             value={compactNumber(views7d)}
             tone="violet"
             icon={<EyeIcon className="h-5 w-5" />}
             trend={trendFor(views7d, viewsPrev7d)}
           />
           <StatTile
-            label="Clicks"
+            label="Clicks (7d)"
             value={compactNumber(clicks7d)}
             tone="amber"
             icon={<ChartIcon className="h-5 w-5" />}
             trend={trendFor(clicks7d, clicksPrev7d)}
           />
-          <StatTile
-            label="Profile views (all time)"
-            value={compactNumber(viewsTotal)}
-            tone="green"
-            icon={<EyeIcon className="h-5 w-5" />}
-          />
-          <StatTile
-            label="Clicks (all time)"
-            value={compactNumber(clicksTotal)}
-            tone="pink"
-            icon={<ChartIcon className="h-5 w-5" />}
-          />
+          {hasFullAnalytics && (
+            <>
+              <StatTile
+                label="Profile views (all time)"
+                value={compactNumber(viewsTotal)}
+                tone="green"
+                icon={<EyeIcon className="h-5 w-5" />}
+              />
+              <StatTile
+                label="Clicks (all time)"
+                value={compactNumber(clicksTotal)}
+                tone="pink"
+                icon={<ChartIcon className="h-5 w-5" />}
+              />
+            </>
+          )}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <ChartCard title="Links" description="Clicks per link on your profile.">
-            <BarList
-              rows={rankedRows(
-                links.map((link) => ({ id: link.id, label: link.title })),
-                linkClickCounts
+        {hasFullAnalytics ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <ChartCard title="Links" description="Clicks per link on your profile.">
+              <BarList
+                rows={rankedRows(
+                  links.map((link) => ({ id: link.id, label: link.title })),
+                  linkClickCounts
+                )}
+                emptyMessage="No links yet."
+              />
+            </ChartCard>
+
+            <ChartCard title="Social accounts" description="Clicks per platform icon.">
+              <BarList
+                rows={rankedRows(
+                  socials.map((social) => ({ id: social.id, label: social.platform })),
+                  socialClickCounts
+                )}
+                emptyMessage="No social accounts connected yet."
+              />
+            </ChartCard>
+
+            <ChartCard title="Lead magnets" description="Downloads per lead magnet.">
+              <BarList
+                rows={rankedRows(
+                  magnets.map((magnet) => ({ id: magnet.id, label: magnet.title })),
+                  magnetClickCounts
+                )}
+                emptyMessage="No lead magnets yet."
+              />
+            </ChartCard>
+
+            <ChartCard title="Products" description="Clicks per product.">
+              <BarList
+                rows={rankedRows(
+                  products.map((product) => ({ id: product.id, label: product.name })),
+                  productClickCounts
+                )}
+                emptyMessage="No products yet."
+              />
+            </ChartCard>
+
+            <ChartCard title="Top referrers" description="Where your profile views come from.">
+              <BarList rows={topReferrers} emptyMessage="No views yet." />
+            </ChartCard>
+
+            <ChartCard title="Top UTM sources" description="Tagged campaign traffic.">
+              {topUtmSources.length > 0 ? (
+                <BarList rows={topUtmSources} emptyMessage="No tagged traffic yet." />
+              ) : (
+                <UtmSourceEmptyState publicUrl={publicUrl} />
               )}
-              emptyMessage="No links yet."
-            />
-          </ChartCard>
-
-          <ChartCard title="Social accounts" description="Clicks per platform icon.">
-            <BarList
-              rows={rankedRows(
-                socials.map((social) => ({ id: social.id, label: social.platform })),
-                socialClickCounts
-              )}
-              emptyMessage="No social accounts connected yet."
-            />
-          </ChartCard>
-
-          <ChartCard title="Lead magnets" description="Downloads per lead magnet.">
-            <BarList
-              rows={rankedRows(
-                magnets.map((magnet) => ({ id: magnet.id, label: magnet.title })),
-                magnetClickCounts
-              )}
-              emptyMessage="No lead magnets yet."
-            />
-          </ChartCard>
-
-          <ChartCard title="Products" description="Clicks per product.">
-            <BarList
-              rows={rankedRows(
-                products.map((product) => ({ id: product.id, label: product.name })),
-                productClickCounts
-              )}
-              emptyMessage="No products yet."
-            />
-          </ChartCard>
-
-          <ChartCard title="Top referrers" description="Where your profile views come from.">
-            <BarList rows={topReferrers} emptyMessage="No views yet." />
-          </ChartCard>
-
-          <ChartCard title="Top UTM sources" description="Tagged campaign traffic.">
-            {topUtmSources.length > 0 ? (
-              <BarList rows={topUtmSources} emptyMessage="No tagged traffic yet." />
-            ) : (
-              <UtmSourceEmptyState publicUrl={publicUrl} />
-            )}
-          </ChartCard>
-        </div>
+            </ChartCard>
+          </div>
+        ) : (
+          <div className="flex flex-col items-center gap-4 rounded-[32px] border-[1.5px] border-dashed border-[var(--line)] bg-white px-6 py-12 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--tint)] text-[var(--primary)]">
+              <LockIcon className="h-5 w-5" />
+            </span>
+            <div className="flex max-w-md flex-col gap-1.5">
+              <h2 className="m-0 text-lg font-extrabold tracking-[-0.02em]">
+                Full analytics requires an upgrade
+              </h2>
+              <p className="m-0 text-sm text-[var(--muted)]">
+                Your {billing.currentPlan.name} plan includes 7-day views and clicks. Upgrade to
+                unlock all-time totals, link &amp; product breakdowns, top referrers, and UTM
+                source tracking.
+              </p>
+            </div>
+            <ManagePlanButton />
+          </div>
+        )}
       </div>
     </div>
   );

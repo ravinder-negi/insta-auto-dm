@@ -5,6 +5,7 @@ import { LinkInBioPreview, type PreviewLink } from "@/features/links/components/
 import { displayFont } from "@/lib/linkInBioTheme";
 import { CheckIcon, DesktopIcon, ImageIcon, LayersIcon, MobileIcon, PaletteIcon, PencilIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/Toast";
+import { useBilling } from "@/components/billing/BillingProvider";
 import { updateTheme, type ThemeFormState } from "@/features/theme/actions";
 import { COMPANY } from "@/lib/company";
 
@@ -59,6 +60,8 @@ export function ThemeForm({
     [profile]
   );
 
+  const { currentPlan } = useBilling();
+  const hideBranding = Boolean(currentPlan?.limits?.remove_branding);
   const [values, setValues] = useState<Values>(initialValues);
   const [saved, setSaved] = useState<Values>(initialValues);
   const [device, setDevice] = useState<"desktop" | "mobile">("mobile");
@@ -408,6 +411,7 @@ export function ThemeForm({
                 buttonStyle={values.buttonStyle}
                 layout={values.layout}
                 template={values.template}
+                hideBranding={hideBranding}
               />
             </div>
           </div>

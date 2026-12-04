@@ -2,13 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import { getLinkInBioOptions } from "@/lib/linkInBio/getLinkInBioOptions";
 import type { DmFlowIntentMap, DmFlowStepOption, KeywordMatch, LinkInBioOptions } from "@/types";
 import type { FlowWizardInitialValues } from "@/features/flows/components/wizard/FlowWizard";
 import { isValidStepTarget } from "@/features/flows/components/wizard/stepOps";
 import { MAX_FOLLOWUP_DELAY_HOURS } from "@/features/flows/components/wizard/shared";
 
-export type FlowFormState = { error: string } | { ok: true } | undefined;
+export type FlowFormState =
+  | { error: string; code?: "PLAN_LIMIT_REACHED" }
+  | { ok: true }
+  | undefined;
 
 const ATTACHMENT_TYPES = ["image", "video", "audio", "file"] as const;
 
@@ -298,6 +302,14 @@ async function createFlowCore(formData: FormData): Promise<FlowFormState> {
   if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "flows");
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
+
   const { data: flow, error } = await supabase
     .from("dm_flows")
     .insert({

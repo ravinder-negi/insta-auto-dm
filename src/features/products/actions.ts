@@ -2,11 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import { isHttpUrl } from "@/lib/validation/fields";
 import { CURRENCIES } from "./currencies";
 import type { ProductFormInitialValues } from "@/features/products/components/ProductForm";
 
-export type ProductFormState = { error: string } | { ok: true } | undefined;
+export type ProductFormState =
+  | { error: string; code?: "PLAN_LIMIT_REACHED" }
+  | { ok: true }
+  | undefined;
 
 
 interface ProductFields {
@@ -79,6 +83,9 @@ async function createProductCore(formData: FormData): Promise<ProductFormState> 
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "products");
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
   const { data: last } = await supabase
     .from("products")

@@ -388,3 +388,56 @@ export interface LinkInBioOptions {
     url: string | null;
   }[];
 }
+
+export type BillingCycle = "monthly" | "yearly";
+
+export type SubscriptionStatus = "active" | "trialing" | "past_due" | "canceled";
+
+/** Numeric quotas (null = unlimited) and boolean feature flags per plan. */
+export interface PlanLimits {
+  max_accounts: number | null;
+  max_rules: number | null;
+  max_monthly_dms: number | null;
+  max_flows: number | null;
+  allow_broadcasts: boolean;
+  allow_lead_magnets: boolean;
+  allow_products: boolean;
+  allow_csv_export: boolean;
+  full_analytics: boolean;
+  remove_branding: boolean;
+}
+
+export interface Plan {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  monthly_price_cents: number;
+  yearly_price_cents: number;
+  currency: string;
+  features: string[];
+  limits: PlanLimits;
+  is_popular: boolean;
+  is_active: boolean;
+  sort_order: number;
+  provider_monthly_id: string | null;
+  provider_yearly_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Subscription {
+  id: string;
+  user_id: string;
+  plan_id: string;
+  billing_cycle: BillingCycle;
+  status: SubscriptionStatus;
+  provider: string | null;
+  provider_customer_id: string | null;
+  provider_subscription_id: string | null;
+  current_period_start: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  created_at: string;
+  updated_at: string;
+}

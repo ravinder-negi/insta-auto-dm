@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signOut } from "@/features/auth/actions/login";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { ReconnectBanner } from "@/components/layout/ReconnectBanner";
+import { getUserBillingContext } from "@/lib/billing/plans";
 
 export default async function DashboardLayout({
   children,
@@ -16,7 +17,7 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  const [{ data: profile }, { data: expiredAccounts }] = await Promise.all([
+  const [{ data: profile }, { data: expiredAccounts }, { data: adminRow }, billing] = await Promise.all([
     supabase
       .from("profiles")
       .select("display_name")
@@ -26,12 +27,22 @@ export default async function DashboardLayout({
       .from("instagram_accounts")
       .select("username, instagram_user_id")
       .eq("token_status", "expired"),
+    supabase
+      .from("admin_users")
+      .select("id")
+      .eq("id", user.id)
+      .maybeSingle(),
+    getUserBillingContext(user.id),
   ]);
 
   return (
     <DashboardShell
       userEmail={user.email ?? ""}
       displayName={profile?.display_name ?? null}
+      isAdmin={Boolean(adminRow)}
+      plans={billing.plans}
+      currentPlan={billing.currentPlan}
+      currentPlanId={billing.currentPlan.id}
       signOutAction={signOut}
     >
       <ReconnectBanner

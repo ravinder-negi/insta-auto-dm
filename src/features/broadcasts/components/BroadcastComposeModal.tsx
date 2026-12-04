@@ -4,6 +4,7 @@ import { useEffect, useState, useActionState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon, PlusIcon, SendIcon, TrashIcon, UsersIcon } from "@/components/icons";
 import { Spinner } from "@/components/ui/Spinner";
+import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/ui/styles";
 import { createBroadcast, getAudienceCount, type BroadcastFormState } from "@/features/broadcasts/actions";
 import {
@@ -470,12 +471,11 @@ export function BroadcastComposeModal({
 
           {/* Error */}
           {state && "error" in state && (
-            <p
-              className="rounded-xl border px-4 py-3 text-sm font-semibold"
-              style={{ borderColor: "var(--danger-border)", backgroundColor: "var(--danger-tint-faint)", color: "var(--danger-deep)" }}
-            >
-              {state.error}
-            </p>
+            <PlanLimitNotice
+              error={state.error}
+              code={state.code}
+              className="rounded-xl border border-[var(--danger-border)] bg-[var(--danger-tint-faint)] px-4 py-3 text-sm font-semibold text-[var(--danger-deep)]"
+            />
           )}
 
           {/* Actions */}

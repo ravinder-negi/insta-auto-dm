@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { getUserBillingContext } from "@/lib/billing/plans";
 import { recordProfileView } from "./actions";
 import { CenteredTemplate } from "./_components/templates/CenteredTemplate";
 import { NoirTemplate } from "./_components/templates/NoirTemplate";
@@ -116,7 +118,7 @@ export default async function CreatorProfilePage({
     notFound();
   }
 
-  const [links, socials, leadMagnets, products, query, requestHeaders, viewSupabase] =
+  const [links, socials, leadMagnets, products, query, requestHeaders, viewSupabase, billing] =
     await Promise.all([
       getActiveLinks(profile.id),
       getActiveSocials(profile.id),
@@ -125,6 +127,7 @@ export default async function CreatorProfilePage({
       searchParams,
       headers(),
       createClient(),
+      getUserBillingContext(profile.id, createAdminClient()).catch(() => null),
     ]);
 
   // createClient() reads cookies(), which `after()` can't call — so the
@@ -138,7 +141,14 @@ export default async function CreatorProfilePage({
     })
   );
 
-  const templateProps = { profile, links, socials, leadMagnets, products };
+  const templateProps = {
+    profile,
+    links,
+    socials,
+    leadMagnets,
+    products,
+    hideBranding: Boolean(billing?.currentPlan.limits.remove_branding),
+  };
 
   switch (profile.theme_template) {
     case "centered":

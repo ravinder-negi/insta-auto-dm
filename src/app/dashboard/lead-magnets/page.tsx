@@ -1,6 +1,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getUserBillingContext } from "@/lib/billing/plans";
+import { PlanFeatureGate } from "@/components/billing/PlanFeatureGate";
 import { ExternalLinkIcon, PlusIcon } from "@/components/icons";
 import { LeadMagnetsList, type LeadMagnetRow } from "@/features/lead-magnets/components/LeadMagnetsList";
 import { NewLeadMagnetButton } from "@/features/lead-magnets/components/NewLeadMagnetButton";
@@ -18,6 +20,17 @@ export default async function LeadMagnetsPage() {
 
   if (!user) {
     redirect("/login");
+  }
+
+  const billing = await getUserBillingContext(user.id);
+  if (!billing.currentPlan.limits.allow_lead_magnets) {
+    return (
+      <PlanFeatureGate
+        featureName="Lead magnets"
+        planName={billing.currentPlan.name}
+        description="Offer downloadable files and free resources on your link-in-bio page to capture emails."
+      />
+    );
   }
 
   const { data: profile } = await supabase
