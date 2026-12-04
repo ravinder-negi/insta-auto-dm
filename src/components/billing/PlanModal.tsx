@@ -260,11 +260,6 @@ export function PlanModal({
             );
           })}
         </div>
-
-        {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)] dark:border-white/10 dark:text-zinc-400">
-          <span>All plans include Meta-approved Instagram Graph API integration.</span>
-        </div>
         </div>
       </div>
     </div>,
