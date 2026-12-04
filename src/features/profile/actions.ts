@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import { isHttpUrl } from "@/lib/validation/fields";
 
 export type ProfileFormState = { error: string } | { success: true } | undefined;
@@ -68,6 +69,11 @@ export async function updateProfile(
 
   if (!user) {
     return { error: "Not signed in." };
+  }
+
+  const limitCheck = await checkPlanLimit(user.id, "profile");
+  if (!limitCheck.allowed) {
+    return { error: limitCheck.error };
   }
 
   const { error } = await supabase

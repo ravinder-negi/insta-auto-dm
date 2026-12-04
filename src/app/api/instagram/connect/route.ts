@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import { META_LOGIN_DIALOG_URL } from "@/lib/instagram/config";
 
 const STATE_COOKIE = "ig_oauth_state";
@@ -17,6 +18,13 @@ export async function GET(request: NextRequest) {
 
   if (!user) {
     return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  const limitCheck = await checkPlanLimit(user.id, "accounts");
+  if (!limitCheck.allowed) {
+    const accountsUrl = new URL("/dashboard/accounts", request.url);
+    accountsUrl.searchParams.set("error", limitCheck.error);
+    return NextResponse.redirect(accountsUrl);
   }
 
   const appId = process.env.META_APP_ID;

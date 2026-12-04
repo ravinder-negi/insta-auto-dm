@@ -2,10 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit, checkThemePlanFeatures } from "@/lib/billing/limits";
 import { normalizeHexColor } from "@/lib/validation/fields";
 import type { ThemeButtonStyle, ThemeFont, ThemeLayout, ThemeTemplate } from "@/types";
 
-export type ThemeFormState = { error: string } | { success: true } | undefined;
+export type ThemeFormState =
+  | { error: string; code?: "PLAN_LIMIT_REACHED" }
+  | { success: true }
+  | undefined;
 
 const THEME_FONTS: ThemeFont[] = ["sans", "serif", "mono"];
 const THEME_BUTTON_STYLES: ThemeButtonStyle[] = ["pill", "rounded", "square"];
@@ -44,6 +48,16 @@ export async function updateTheme(
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "theme");
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
+
+  const featureCheck = await checkThemePlanFeatures(user.id, {
+    theme_template: themeTemplate,
+    theme_font: themeFont,
+    brand_color: normalizedBrandColor,
+  });
+  if (!featureCheck.allowed) return { error: featureCheck.error, code: featureCheck.code };
 
   const { error } = await supabase
     .from("profiles")

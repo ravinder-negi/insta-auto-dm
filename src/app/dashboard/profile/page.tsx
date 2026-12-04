@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ChartIcon, ExternalLinkIcon } from "@/components/icons";
 import { ProfileForm } from "@/features/profile/components/ProfileForm";
 import {
@@ -12,6 +13,12 @@ import {
 import type { Profile } from "@/types";
 
 export default async function ProfilePage() {
+  const access = await checkPageFeatureAccess("allow_profile", {
+    featureName: "Creator profile",
+    description: "Customize your public link-in-bio page handle, bio, and profile details.",
+  });
+  if (access.gate) return access.gate;
+
   const supabase = await createClient();
   const {
     data: { user },

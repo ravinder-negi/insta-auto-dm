@@ -3,6 +3,8 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { displayFont } from "@/lib/linkInBioTheme";
 import { CheckIcon } from "@/components/icons";
+import { useBilling } from "@/components/billing/BillingProvider";
+import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
 import { useToast } from "@/components/ui/Toast";
 import { updateSocials, type SocialsFormState } from "@/features/socials/actions";
 import { SOCIAL_PLATFORM_META, SOCIAL_PLATFORMS } from "@/features/socials/socialPlatforms";
@@ -26,6 +28,7 @@ function buildInitialValues(socials: ProfileSocial[]): Values {
 
 export function SocialsForm({ socials }: { socials: ProfileSocial[] }) {
   const toast = useToast();
+  const { currentPlan, openPlanModal } = useBilling();
   const [state, formAction, pending] = useActionState<SocialsFormState, FormData>(
     updateSocials,
     undefined
@@ -62,6 +65,24 @@ export function SocialsForm({ socials }: { socials: ProfileSocial[] }) {
   const connectedCount = SOCIAL_PLATFORMS.filter(
     (platform) => values[platform].url.trim() && values[platform].isActive
   ).length;
+  const maxSocials = currentPlan ? currentPlan.limits.max_socials : null;
+  const overSocialLimit = maxSocials !== null && connectedCount > maxSocials;
+
+  function handleTogglePlatformActive(platform: SocialPlatform) {
+    const current = values[platform];
+    const nextActive = !current.isActive;
+    const wouldActivate = nextActive && current.url.trim().length > 0;
+    if (wouldActivate && maxSocials !== null && connectedCount >= maxSocials) {
+      toast.info(
+        `Your ${currentPlan?.name ?? "Free"} plan allows up to ${maxSocials} active social ${
+          maxSocials === 1 ? "account" : "accounts"
+        }.`
+      );
+      openPlanModal();
+      return;
+    }
+    setRow(platform, { isActive: nextActive });
+  }
 
   return (
     <form action={formAction} className="flex flex-col gap-6">
@@ -72,20 +93,31 @@ export function SocialsForm({ socials }: { socials: ProfileSocial[] }) {
         <span className="inline-flex items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-white px-4 py-1.5 text-sm font-bold text-[var(--muted)]">
           <span
             className={`h-2 w-2 rounded-full ${connectedCount > 0 ? "animate-pulse-soft" : ""}`}
-            style={{ background: connectedCount > 0 ? "var(--success)" : "#D4CFC3" }}
+            style={{
+              background: overSocialLimit
+                ? "var(--danger-strong)"
+                : connectedCount > 0
+                  ? "var(--success)"
+                  : "#D4CFC3",
+            }}
           />
-          {connectedCount} of {SOCIAL_PLATFORMS.length} live
+          {maxSocials !== null
+            ? `${connectedCount} of ${maxSocials} max live (${SOCIAL_PLATFORMS.length} platforms)`
+            : `${connectedCount} of ${SOCIAL_PLATFORMS.length} live`}
         </span>
       </div>
 
+      {overSocialLimit && (
+        <PlanLimitNotice
+          error={`Your ${currentPlan?.name ?? "Free"} plan allows up to ${maxSocials} active social ${
+            maxSocials === 1 ? "account" : "accounts"
+          }. Hide one or upgrade to keep ${connectedCount} live.`}
+          code="PLAN_LIMIT_REACHED"
+        />
+      )}
+
       {state && "error" in state && (
-        <p
-          role="alert"
-          className="rounded-2xl border-[1.5px] px-4 py-3 text-sm font-semibold"
-          style={{ borderColor: "var(--danger-ring)", background: "var(--danger-tint)", color: "var(--danger-strong)" }}
-        >
-          {state.error}
-        </p>
+        <PlanLimitNotice error={state.error} code={state.code} />
       )}
 
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -95,6 +127,7 @@ export function SocialsForm({ socials }: { socials: ProfileSocial[] }) {
             platform={platform}
             value={values[platform]}
             onChange={(patch) => setRow(platform, patch)}
+            onToggleActive={() => handleTogglePlatformActive(platform)}
           />
         ))}
       </div>
@@ -142,10 +175,12 @@ function PlatformCard({
   platform,
   value,
   onChange,
+  onToggleActive,
 }: {
   platform: SocialPlatform;
   value: RowValue;
   onChange: (patch: Partial<RowValue>) => void;
+  onToggleActive: () => void;
 }) {
   const meta = SOCIAL_PLATFORM_META[platform];
   const Icon = meta.icon;
@@ -177,7 +212,7 @@ function PlatformCard({
           role="switch"
           aria-checked={live}
           aria-label={`${live ? "Hide" : "Show"} ${meta.label} on your profile`}
-          onClick={() => onChange({ isActive: !value.isActive })}
+          onClick={onToggleActive}
           className="h-8 w-[52px] shrink-0 cursor-pointer rounded-full border-0 p-1 transition-colors"
           style={{ background: live ? "var(--success)" : "var(--line)" }}
         >

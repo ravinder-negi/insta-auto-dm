@@ -1,11 +1,18 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import type { PreviewLink } from "@/features/links/components/LinkInBioPreview";
 import { ThemeForm } from "@/features/theme/components/ThemeForm";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
 import type { Profile, ProfileLink } from "@/types";
 
 export default async function ThemePage() {
+  const access = await checkPageFeatureAccess("allow_theme", {
+    featureName: "Link-in-bio design",
+    description: "Customize templates, fonts, button styles, and brand colors for your link-in-bio page.",
+  });
+  if (access.gate) return access.gate;
+
   const supabase = await createClient();
   const {
     data: { user },

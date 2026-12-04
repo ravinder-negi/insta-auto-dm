@@ -2,10 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import { SOCIAL_PLATFORM_META, SOCIAL_PLATFORMS } from "./socialPlatforms";
 import type { SocialPlatform } from "@/types";
 
-export type SocialsFormState = { error: string } | { success: true } | undefined;
+export type SocialsFormState =
+  | { error: string; code?: "PLAN_LIMIT_REACHED" }
+  | { success: true }
+  | undefined;
 
 export async function updateSocials(
   _prevState: SocialsFormState,
@@ -42,6 +46,10 @@ export async function updateSocials(
     const storedUrl = platform === "email" ? `mailto:${url}` : url;
     upserts.push({ profile_id: user.id, platform, url: storedUrl, is_active: isActive });
   }
+
+  const activeCount = upserts.filter((row) => row.is_active).length;
+  const limitCheck = await checkPlanLimit(user.id, "socials", { needed: activeCount });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
   if (upserts.length > 0) {
     const { error } = await supabase

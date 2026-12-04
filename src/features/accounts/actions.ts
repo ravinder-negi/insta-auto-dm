@@ -3,11 +3,23 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import { getOwnAccountTokens } from "@/lib/instagram/tokens";
 import { unsubscribeFromWebhooks } from "@/lib/instagram/webhookSubscription";
 
 export async function toggleAccountActive(id: string, isActive: boolean) {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error("Not signed in.");
+  }
+  const limitCheck = await checkPlanLimit(user.id, "accounts", { featureOnly: true });
+  if (!limitCheck.allowed) {
+    throw new Error(limitCheck.error);
+  }
+
   const { error } = await supabase
     .from("instagram_accounts")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })

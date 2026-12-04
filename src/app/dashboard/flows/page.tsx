@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import type { DmFlow, InstagramAccount } from "@/types";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AutomationHero } from "@/components/ui/AutomationHero";
@@ -30,6 +31,12 @@ type FlowQueryRow = Pick<
 };
 
 export default async function FlowsPage(props: PageProps<"/dashboard/flows">) {
+  const access = await checkPageFeatureAccess("allow_flows", {
+    featureName: "DM Flows",
+    description: "Build multi-step conversational DM sequences with follow-ups and lead capture.",
+  });
+  if (access.gate) return access.gate;
+
   const openNew = (await props.searchParams).new === "1";
   const initialView = await getViewPreference(VIEW_PREFERENCE_KEYS.flows, ["card", "list"] as const, "card");
   const supabase = await createClient();

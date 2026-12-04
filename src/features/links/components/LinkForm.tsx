@@ -7,6 +7,8 @@ import { acceptFor, prepareUpload } from "@/lib/storage/uploadRules";
 import { LinkInBioPreview } from "./LinkInBioPreview";
 import { useToast } from "@/components/ui/Toast";
 import { useBilling } from "@/components/billing/BillingProvider";
+import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
 import { ChevronDownIcon } from "@/components/icons";
 import { ICON_OPTIONS } from "@/features/links/linkTypeIcons";
 import type { LinkFormState } from "@/features/links/actions";
@@ -92,8 +94,9 @@ export function LinkForm({
   bare?: boolean;
 }) {
   const toast = useToast();
-  const { currentPlan } = useBilling();
+  const { currentPlan, openPlanModal } = useBilling();
   const hideBranding = Boolean(currentPlan?.limits?.remove_branding);
+  const allowCustomIcon = currentPlan ? Boolean(currentPlan.limits.allow_link_custom_icon) : true;
   const [state, formAction, pending] = useActionState<LinkFormState, FormData>(
     action,
     undefined
@@ -251,18 +254,31 @@ export function LinkForm({
               </span>
             )}
 
-            <label htmlFor={fileInputId} className={`${secondaryPillClass} min-h-[40px] cursor-pointer px-4 text-xs`}>
-              {uploading ? "Uploading..." : "Upload custom icon"}
-            </label>
-            <input
-              ref={fileInputRef}
-              id={fileInputId}
-              type="file"
-              accept={acceptFor("link-icons")}
-              className="hidden"
-              onChange={handleUploadIcon}
-              disabled={uploading}
-            />
+            {allowCustomIcon ? (
+              <>
+                <label htmlFor={fileInputId} className={`${secondaryPillClass} min-h-[40px] cursor-pointer px-4 text-xs`}>
+                  {uploading ? "Uploading..." : "Upload custom icon"}
+                </label>
+                <input
+                  ref={fileInputRef}
+                  id={fileInputId}
+                  type="file"
+                  accept={acceptFor("link-icons")}
+                  className="hidden"
+                  onChange={handleUploadIcon}
+                  disabled={uploading}
+                />
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={openPlanModal}
+                className={`${secondaryPillClass} min-h-[40px] cursor-pointer gap-1.5 px-4 text-xs`}
+              >
+                <span>Upload custom icon</span>
+                <ProFeatureBadge />
+              </button>
+            )}
           </div>
           <p className="mt-1.5 text-xs" style={{ color: "var(--muted)" }}>
             Recommended: 512×512px, PNG or SVG (max 2MB).
@@ -288,12 +304,7 @@ export function LinkForm({
         />
 
         {state && "error" in state && (
-          <p
-            className="rounded-2xl border px-3.5 py-2.5 text-sm font-semibold"
-            style={{ borderColor: "var(--danger-border)", backgroundColor: "var(--danger-tint-faint)", color: "var(--danger-deep)" }}
-          >
-            {state.error}
-          </p>
+          <PlanLimitNotice error={state.error} code={state.code} />
         )}
 
         <div className="flex items-center justify-end gap-2.5">

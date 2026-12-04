@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { PlanLimitModalCard } from "@/components/billing/PlanLimitNotice";
 import { CloseIcon } from "@/components/icons";
 import {
   createLink,
@@ -13,7 +14,7 @@ import { LinkForm } from "./LinkForm";
 
 type LoadState =
   | { status: "loading" }
-  | { status: "error"; message: string }
+  | { status: "error"; message: string; code?: string }
   | ({ status: "ready" } & LinkFormData);
 
 /** Mounted only while open (the caller gates it with `{open && <LinkFormModal
@@ -37,7 +38,7 @@ export function LinkFormModal({
     getLinkFormData(linkId).then((result) => {
       if (cancelled) return;
       if ("error" in result) {
-        setData({ status: "error", message: result.error });
+        setData({ status: "error", message: result.error, code: result.code });
         return;
       }
       setData({ status: "ready", ...result });
@@ -90,12 +91,12 @@ export function LinkFormModal({
         {data.status === "loading" && <LinkFormSkeleton />}
 
         {data.status === "error" && (
-          <div
-            role="alert"
-            className="rounded-2xl border-[1.5px] border-[var(--danger-border)] bg-[var(--danger-tint-faint)] px-4 py-3 text-sm font-semibold text-[var(--danger-deep)]"
-          >
-            {data.message}
-          </div>
+          <PlanLimitModalCard
+            message={data.message}
+            code={data.code}
+            limitTitle="Link limit reached"
+            onClose={onClose}
+          />
         )}
 
         {data.status === "ready" && (

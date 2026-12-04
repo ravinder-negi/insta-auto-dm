@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { fieldClass } from "@/components/ui/controls";
 import { CloseIcon, InfoIcon, PlusIcon } from "@/components/icons";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
+import { useBilling } from "@/components/billing/BillingProvider";
+import { clampPublicReplySlots } from "@/lib/plans/limits";
 import {
   DM_REPEAT_OPTIONS,
-  MAX_KEYWORDS,
   PUBLIC_REPLY_MAX_LENGTH,
   PUBLIC_REPLY_SLOTS,
   type KeywordMatch,
@@ -104,6 +106,23 @@ export function KeywordStep({
   const [showExcluded, setShowExcluded] = useState(
     values.excluded_keywords.length > 0
   );
+  const { currentPlan, openPlanModal } = useBilling();
+  const canUseAnyKeyword = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_any_keyword)
+    : true;
+  const canUseExcluded = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_excluded_keywords)
+    : true;
+  const canUsePublicReply = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_public_reply)
+    : true;
+  const maxKeywords = currentPlan ? currentPlan.limits.max_rule_keywords : null;
+  const maxExcludedKeywords = currentPlan
+    ? currentPlan.limits.max_rule_excluded_keywords
+    : null;
+  const publicReplySlots = currentPlan
+    ? clampPublicReplySlots(currentPlan.limits.max_rule_public_replies)
+    : PUBLIC_REPLY_SLOTS;
 
   const copy = COPY[values.trigger_type];
   const isStory = values.trigger_type === "story_reply";
@@ -118,7 +137,7 @@ export function KeywordStep({
 
   function setReplyAt(index: number, message: string) {
     const next = Array.from(
-      { length: PUBLIC_REPLY_SLOTS },
+      { length: publicReplySlots },
       (_, slot) => values.public_reply_messages[slot] ?? ""
     );
     next[index] = message.slice(0, PUBLIC_REPLY_MAX_LENGTH);
@@ -184,21 +203,31 @@ export function KeywordStep({
           <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {matches.map((option) => {
               const active = option.value === values.keyword_match;
+              const isAnyLocked = option.value === "any" && !canUseAnyKeyword;
 
               return (
                 <button
                   key={option.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => update("keyword_match", option.value)}
-                  className="rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)]"
+                  onClick={() => {
+                    if (isAnyLocked && !active) {
+                      openPlanModal();
+                      return;
+                    }
+                    update("keyword_match", option.value);
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)] ${
+                    isAnyLocked && !active ? "opacity-75" : ""
+                  }`}
                   style={
                     active
                       ? { borderColor: "var(--primary)", backgroundColor: "var(--tint-faint)", color: "var(--primary-strong)", boxShadow: "0 0 0 2px color-mix(in srgb, var(--primary) 15%, transparent)" }
                       : { borderColor: "var(--line)", backgroundColor: "#fff", color: "var(--ink)" }
                   }
                 >
-                  {option.label}
+                  <span>{option.label}</span>
+                  {isAnyLocked && <ProFeatureBadge />}
                 </button>
               );
             })}
@@ -220,27 +249,47 @@ export function KeywordStep({
             label={copy.includeLabel}
             placeholder={copy.includePlaceholder}
             values={values.keywords}
+            maxItems={maxKeywords}
+            onUpgrade={openPlanModal}
             onChange={(next) => update("keywords", next)}
             hint={copy.includeHint}
           />
 
           {showExcluded ? (
-            <ChipInput
-              label={`Never trigger when the ${isStory ? "reply" : isDm ? "message" : "comment"} includes:`}
-              placeholder="Type a keyword to exclude"
-              values={values.excluded_keywords}
-              onChange={(next) => update("excluded_keywords", next)}
-              hint={copy.excludeHint}
-            />
+            <div className="flex flex-col gap-1.5">
+              {!canUseExcluded && (
+                <div className="flex items-center gap-2">
+                  <ProFeatureBadge />
+                  <span className="text-xs" style={{ color: "var(--muted)" }}>
+                    Excluded keywords require an upgrade — clear them or upgrade to save.
+                  </span>
+                </div>
+              )}
+              <ChipInput
+                label={`Never trigger when the ${isStory ? "reply" : isDm ? "message" : "comment"} includes:`}
+                placeholder="Type a keyword to exclude"
+                values={values.excluded_keywords}
+                maxItems={maxExcludedKeywords}
+                onUpgrade={openPlanModal}
+                onChange={(next) => update("excluded_keywords", next)}
+                hint={copy.excludeHint}
+              />
+            </div>
           ) : (
             <button
               type="button"
-              onClick={() => setShowExcluded(true)}
+              onClick={() => {
+                if (!canUseExcluded) {
+                  openPlanModal();
+                  return;
+                }
+                setShowExcluded(true);
+              }}
               className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold underline-offset-2 hover:underline"
               style={{ color: "var(--primary)" }}
             >
               Add excluded keywords?
-              <InfoIcon className="h-4 w-4" />
+              {!canUseExcluded ? <ProFeatureBadge /> : <InfoIcon className="h-4 w-4" />}
             </button>
           )}
         </div>
@@ -284,16 +333,21 @@ export function KeywordStep({
       {!isStory && !isShare && !isDm && (
         <div className="rounded-2xl border p-4" style={{ borderColor: "var(--line)", backgroundColor: "var(--bg)" }}>
           <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
+            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
               {isLive ? "Auto-Reply to comments on the Live" : "Auto-Reply to comments on the post"}
+              {!canUsePublicReply && <ProFeatureBadge />}
             </p>
             <label className="relative inline-flex shrink-0 cursor-pointer items-center">
               <input
                 type="checkbox"
                 checked={values.send_public_reply}
-                onChange={(event) =>
-                  update("send_public_reply", event.target.checked)
-                }
+                onChange={(event) => {
+                  if (!canUsePublicReply && event.target.checked) {
+                    openPlanModal();
+                    return;
+                  }
+                  update("send_public_reply", event.target.checked);
+                }}
                 className="peer sr-only"
               />
               <div className="h-6 w-11 rounded-full bg-[var(--secondary-pale)] transition-colors peer-checked:bg-[var(--success)]" />
@@ -303,13 +357,26 @@ export function KeywordStep({
 
           {values.send_public_reply && (
             <div className="animate-fade-in-up mt-3 flex flex-col gap-3.5">
-              <p className="text-xs" style={{ color: "var(--muted)" }}>
-                Write up to {PUBLIC_REPLY_SLOTS} replies — one is picked at random
-                per comment so your replies don&apos;t look like a bot. Automating
-                comment replies carries risk; keep them varied and human.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs" style={{ color: "var(--muted)" }}>
+                  {publicReplySlots === 1
+                    ? "This reply is posted publicly under matching comments."
+                    : `Write up to ${publicReplySlots} replies — one is picked at random per comment so your replies don't look like a bot.`}
+                </p>
+                {publicReplySlots === 1 && (
+                  <button
+                    type="button"
+                    onClick={openPlanModal}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
+                    style={{ color: "var(--primary)" }}
+                  >
+                    <span>Unlock rotating replies</span>
+                    <ProFeatureBadge />
+                  </button>
+                )}
+              </div>
 
-              {Array.from({ length: PUBLIC_REPLY_SLOTS }).map((_, index) => {
+              {Array.from({ length: publicReplySlots }).map((_, index) => {
                 const value = values.public_reply_messages[index] ?? "";
 
                 return (
@@ -359,17 +426,21 @@ function ChipInput({
   label,
   placeholder,
   values,
+  maxItems,
+  onUpgrade,
   onChange,
   hint,
 }: {
   label: string;
   placeholder: string;
   values: string[];
+  maxItems: number | null;
+  onUpgrade?: () => void;
   onChange: (values: string[]) => void;
   hint?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState("");
-  const full = values.length >= MAX_KEYWORDS;
+  const full = maxItems !== null && values.length >= maxItems;
 
   function add() {
     const value = draft.trim();
@@ -385,9 +456,27 @@ function ChipInput({
 
   return (
     <div className="flex flex-col">
-      <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
-        {label}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
+          {label}
+        </p>
+        {maxItems !== null && (
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <span style={{ color: full ? "var(--warning-text)" : "var(--muted)" }}>
+              {values.length}/{maxItems} {maxItems === 1 ? "word" : "words"}
+            </span>
+            {full && onUpgrade && (
+              <button
+                type="button"
+                onClick={onUpgrade}
+                className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 hover:brightness-95"
+              >
+                Upgrade for more
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="relative mt-2">
         <input
@@ -400,7 +489,7 @@ function ChipInput({
             }
           }}
           disabled={full}
-          placeholder={full ? `Limit of ${MAX_KEYWORDS} reached` : placeholder}
+          placeholder={full ? `Limit of ${maxItems} keywords reached` : placeholder}
           autoComplete="off"
           className={`${fieldClass} pr-24`}
         />

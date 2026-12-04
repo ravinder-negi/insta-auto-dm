@@ -13,9 +13,10 @@ import {
   PlusIcon,
   VideoCameraIcon,
 } from "@/components/icons";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
+import { useBilling } from "@/components/billing/BillingProvider";
 import type { InstagramMediaOption } from "@/lib/hooks/useInstagramMedia";
 import {
-  MAX_KEYWORDS,
   type FlowWizardAccountOption,
   type KeywordMatch,
   type MediaScope,
@@ -89,6 +90,20 @@ export function TriggerStep({
   onExcludedKeywordsChange: (values: string[]) => void;
 }) {
   const [showExcluded, setShowExcluded] = useState(excludedKeywords.length > 0);
+  const { currentPlan, openPlanModal } = useBilling();
+  const canUseAnyMedia = currentPlan
+    ? Boolean(currentPlan.limits.allow_flow_any_media)
+    : true;
+  const canUseAnyKeyword = currentPlan
+    ? Boolean(currentPlan.limits.allow_flow_any_keyword)
+    : true;
+  const canUseExcluded = currentPlan
+    ? Boolean(currentPlan.limits.allow_flow_excluded_keywords)
+    : true;
+  const maxKeywords = currentPlan ? currentPlan.limits.max_flow_keywords : null;
+  const maxExcludedKeywords = currentPlan
+    ? currentPlan.limits.max_flow_excluded_keywords
+    : null;
   const activeScope = SCOPES.find((item) => item.value === scope);
 
   return (
@@ -110,21 +125,31 @@ export function TriggerStep({
         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {SCOPES.map((option) => {
             const active = option.value === scope;
+            const isAnyLocked = option.value === "any" && !canUseAnyMedia;
 
             return (
               <button
                 key={option.value}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onScopeChange(option.value)}
-                className="flex items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)]"
+                onClick={() => {
+                  if (isAnyLocked && !active) {
+                    openPlanModal();
+                    return;
+                  }
+                  onScopeChange(option.value);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)] ${
+                  isAnyLocked && !active ? "opacity-75" : ""
+                }`}
                 style={
                   active
                     ? { borderColor: "var(--primary)", backgroundColor: "var(--tint-faint)", color: "var(--primary-strong)", boxShadow: "0 0 0 2px color-mix(in srgb, var(--primary) 15%, transparent)" }
                     : { borderColor: "var(--line)", backgroundColor: "#fff", color: "var(--ink)" }
                 }
               >
-                {option.label}
+                <span>{option.label}</span>
+                {isAnyLocked && <ProFeatureBadge />}
               </button>
             );
           })}
@@ -245,21 +270,31 @@ export function TriggerStep({
         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {MATCHES.map((option) => {
             const active = option.value === keywordMatch;
+            const isAnyLocked = option.value === "any" && !canUseAnyKeyword;
 
             return (
               <button
                 key={option.value}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onKeywordMatchChange(option.value)}
-                className="rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)]"
+                onClick={() => {
+                  if (isAnyLocked && !active) {
+                    openPlanModal();
+                    return;
+                  }
+                  onKeywordMatchChange(option.value);
+                }}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)] ${
+                  isAnyLocked && !active ? "opacity-75" : ""
+                }`}
                 style={
                   active
                     ? { borderColor: "var(--primary)", backgroundColor: "var(--tint-faint)", color: "var(--primary-strong)", boxShadow: "0 0 0 2px color-mix(in srgb, var(--primary) 15%, transparent)" }
                     : { borderColor: "var(--line)", backgroundColor: "#fff", color: "var(--ink)" }
                 }
               >
-                {option.label}
+                <span>{option.label}</span>
+                {isAnyLocked && <ProFeatureBadge />}
               </button>
             );
           })}
@@ -272,6 +307,8 @@ export function TriggerStep({
             label="Should include any of these:"
             placeholder="Type a keyword (min. 1 character)"
             values={keywords}
+            maxItems={maxKeywords}
+            onUpgrade={openPlanModal}
             onChange={onKeywordsChange}
             hint={
               <>
@@ -283,22 +320,40 @@ export function TriggerStep({
           />
 
           {showExcluded ? (
-            <ChipInput
-              label="Never trigger when the comment includes:"
-              placeholder="Type a keyword to exclude"
-              values={excludedKeywords}
-              onChange={onExcludedKeywordsChange}
-              hint="An excluded keyword anywhere in the comment stops this flow, even when a trigger keyword also matches."
-            />
+            <div className="flex flex-col gap-1.5">
+              {!canUseExcluded && (
+                <div className="flex items-center gap-2">
+                  <ProFeatureBadge />
+                  <span className="text-xs" style={{ color: "var(--muted)" }}>
+                    Excluded keywords require an upgrade — clear them or upgrade to save.
+                  </span>
+                </div>
+              )}
+              <ChipInput
+                label="Never trigger when the comment includes:"
+                placeholder="Type a keyword to exclude"
+                values={excludedKeywords}
+                maxItems={maxExcludedKeywords}
+                onUpgrade={openPlanModal}
+                onChange={onExcludedKeywordsChange}
+                hint="An excluded keyword anywhere in the comment stops this flow, even when a trigger keyword also matches."
+              />
+            </div>
           ) : (
             <button
               type="button"
-              onClick={() => setShowExcluded(true)}
+              onClick={() => {
+                if (!canUseExcluded) {
+                  openPlanModal();
+                  return;
+                }
+                setShowExcluded(true);
+              }}
               className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold underline-offset-2 hover:underline"
               style={{ color: "var(--primary)" }}
             >
               Add excluded keywords?
-              <InfoIcon className="h-4 w-4" />
+              {!canUseExcluded ? <ProFeatureBadge /> : <InfoIcon className="h-4 w-4" />}
             </button>
           )}
         </div>
@@ -321,17 +376,21 @@ function ChipInput({
   label,
   placeholder,
   values,
+  maxItems,
+  onUpgrade,
   onChange,
   hint,
 }: {
   label: string;
   placeholder: string;
   values: string[];
+  maxItems: number | null;
+  onUpgrade?: () => void;
   onChange: (values: string[]) => void;
   hint?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState("");
-  const full = values.length >= MAX_KEYWORDS;
+  const full = maxItems !== null && values.length >= maxItems;
 
   function add() {
     const value = draft.trim();
@@ -347,9 +406,27 @@ function ChipInput({
 
   return (
     <div className="flex flex-col">
-      <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
-        {label}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
+          {label}
+        </p>
+        {maxItems !== null && (
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <span style={{ color: full ? "var(--warning-text)" : "var(--muted)" }}>
+              {values.length}/{maxItems} {maxItems === 1 ? "word" : "words"}
+            </span>
+            {full && onUpgrade && (
+              <button
+                type="button"
+                onClick={onUpgrade}
+                className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 hover:brightness-95"
+              >
+                Upgrade for more
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       <div className="relative mt-2">
         <input
@@ -362,7 +439,7 @@ function ChipInput({
             }
           }}
           disabled={full}
-          placeholder={full ? `Limit of ${MAX_KEYWORDS} reached` : placeholder}
+          placeholder={full ? `Limit of ${maxItems} keywords reached` : placeholder}
           autoComplete="off"
           className={`${fieldClass} pr-24`}
         />

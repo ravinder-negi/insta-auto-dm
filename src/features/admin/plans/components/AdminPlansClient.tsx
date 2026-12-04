@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -14,7 +15,6 @@ import {
 } from "@/components/icons";
 import { ConfirmAction } from "@/components/ui/ConfirmAction";
 import { useToast } from "@/components/ui/Toast";
-import { AdminPlanFormModal } from "./AdminPlanFormModal";
 import { assignUserPlan, deletePlan, togglePlanStatus } from "../actions";
 import type { BillingCycle, Plan, Subscription, SubscriptionStatus } from "@/types";
 
@@ -25,47 +25,80 @@ export interface AdminUserSummary {
   subscription: Subscription | null;
 }
 
+export interface PlanUsageCount {
+  activeUsers: number;
+  trialingUsers: number;
+  subRows: number;
+}
+
 function formatLimit(value: number | null | undefined) {
   return value === null || value === undefined ? "Unlimited" : value.toLocaleString();
 }
 
+function formatMoney(cents: number, currency: string) {
+  const symbol = currency.toUpperCase() === "INR" ? "₹" : "$";
+  const amount = cents / 100;
+  return `${symbol}${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
+}
+
+const SIDEBAR_ACCESS_LABELS: { key: keyof Plan["limits"]; label: string }[] = [
+  { key: "allow_accounts", label: "Accounts" },
+  { key: "allow_rules", label: "AutoDMs" },
+  { key: "allow_flows", label: "DM Flows" },
+  { key: "allow_broadcasts", label: "Broadcasts" },
+  { key: "allow_profile", label: "Profile" },
+  { key: "allow_links", label: "Links" },
+  { key: "allow_socials", label: "Socials" },
+  { key: "allow_lead_magnets", label: "Lead magnets" },
+  { key: "allow_products", label: "Products" },
+  { key: "allow_theme", label: "Design" },
+];
+
 export function AdminPlansClient({
   plans,
   users,
-  subscriberCounts,
+  planUsageById,
+  allUsersCount,
+  filteredUsersTotal,
   initialTab,
   currentPage,
   pageSize,
-  totalUsers,
   initialSearch,
+  initialPlanFilter,
 }: {
   plans: Plan[];
   users: AdminUserSummary[];
-  subscriberCounts: Record<string, number>;
+  planUsageById: Record<string, PlanUsageCount>;
+  allUsersCount: number;
+  filteredUsersTotal: number;
   initialTab: "plans" | "subscribers";
   currentPage: number;
   pageSize: number;
-  totalUsers: number;
   initialSearch: string;
+  initialPlanFilter: string;
 }) {
   const router = useRouter();
   const toast = useToast();
   const [tab, setTab] = useState<"plans" | "subscribers">(initialTab);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingPlan, setEditingPlan] = useState<Plan | null>(null);
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null);
   const [search, setSearch] = useState(initialSearch);
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
 
   const planById = new Map(plans.map((p) => [p.id, p]));
   const defaultFreePlan = plans.find((p) => p.slug === "free") ?? plans[0] ?? null;
-  const totalPages = Math.max(1, Math.ceil(totalUsers / pageSize));
+  const totalPages = Math.max(1, Math.ceil(filteredUsersTotal / pageSize));
 
-  function navigateSubscribers(nextPage: number, nextSearch: string) {
+  function navigateSubscribers(
+    nextPage: number,
+    nextSearch: string,
+    nextPlanId: string = initialPlanFilter
+  ) {
     const params = new URLSearchParams();
     params.set("tab", "subscribers");
     if (nextPage > 1) params.set("page", String(nextPage));
     if (nextSearch.trim()) params.set("q", nextSearch.trim());
+    if (nextPlanId) params.set("plan", nextPlanId);
+    setTab("subscribers");
     router.push(`/dashboard/admin/plans?${params.toString()}`);
   }
 
@@ -106,6 +139,7 @@ export function AdminPlansClient({
     }
     const planName = planById.get(planId)?.name ?? "plan";
     toast.success(`Updated user to ${planName}.`);
+    router.refresh();
   }
 
   return (
@@ -129,7 +163,12 @@ export function AdminPlansClient({
           <div className="inline-flex rounded-full border border-[var(--line)] bg-[var(--bg)] p-1">
             <button
               type="button"
-              onClick={() => setTab("plans")}
+              onClick={() => {
+                setTab("plans");
+                if (initialTab === "subscribers" || initialPlanFilter || initialSearch) {
+                  router.push("/dashboard/admin/plans");
+                }
+              }}
               className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${
                 tab === "plans"
                   ? "bg-white text-[var(--ink)] shadow-sm"
@@ -140,29 +179,25 @@ export function AdminPlansClient({
             </button>
             <button
               type="button"
-              onClick={() => setTab("subscribers")}
+              onClick={() => navigateSubscribers(1, search, initialPlanFilter)}
               className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${
                 tab === "subscribers"
                   ? "bg-white text-[var(--ink)] shadow-sm"
                   : "text-[var(--muted)] hover:text-[var(--ink)]"
               }`}
             >
-              Users ({totalUsers})
+              Users ({allUsersCount})
             </button>
           </div>
 
           {tab === "plans" && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingPlan(null);
-                setModalOpen(true);
-              }}
+            <Link
+              href="/dashboard/admin/plans/new"
               className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--primary)] px-5 text-sm font-bold text-white transition-all hover:brightness-110"
             >
               <PlusIcon className="h-4 w-4" />
               New plan
-            </button>
+            </Link>
           )}
         </div>
       </div>
@@ -170,7 +205,11 @@ export function AdminPlansClient({
       {tab === "plans" ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
           {plans.map((plan) => {
-            const subCount = subscriberCounts[plan.id] ?? 0;
+            const usage = planUsageById[plan.id] ?? {
+              activeUsers: 0,
+              trialingUsers: 0,
+              subRows: 0,
+            };
             const busy = busyPlanId === plan.id;
 
             return (
@@ -204,18 +243,24 @@ export function AdminPlansClient({
                         /{plan.slug} · order {plan.sort_order}
                       </p>
                     </div>
-                    <span className="rounded-full bg-[var(--tint)] px-3 py-1 text-xs font-bold text-[var(--primary)]">
-                      {subCount} {subCount === 1 ? "sub" : "subs"}
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigateSubscribers(1, "", plan.id)}
+                      title={`View ${plan.name} users`}
+                      className="cursor-pointer rounded-full bg-[var(--tint)] px-3 py-1 text-xs font-bold text-[var(--primary)] transition-colors hover:bg-[var(--primary)] hover:text-white"
+                    >
+                      {usage.activeUsers.toLocaleString()}{" "}
+                      {usage.activeUsers === 1 ? "user" : "users"}
+                    </button>
                   </div>
 
                   <div className="flex items-baseline gap-2">
                     <span className="font-display text-3xl font-extrabold">
-                      ${(plan.monthly_price_cents / 100).toFixed(0)}
+                      {formatMoney(plan.monthly_price_cents, plan.currency)}
                     </span>
                     <span className="text-xs text-[var(--muted)]">/mo</span>
                     <span className="text-xs text-[var(--muted)]">
-                      · ${(plan.yearly_price_cents / 100).toFixed(0)}/mo yearly
+                      · {formatMoney(plan.yearly_price_cents, plan.currency)}/mo yearly
                     </span>
                   </div>
 
@@ -241,6 +286,25 @@ export function AdminPlansClient({
                     </div>
                   </div>
 
+                  {/* Sidebar section access summary */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {SIDEBAR_ACCESS_LABELS.map((item) => {
+                      const enabled = Boolean(plan.limits?.[item.key]);
+                      return (
+                        <span
+                          key={item.key}
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            enabled
+                              ? "bg-[var(--success-tint)] text-[var(--success-text)]"
+                              : "bg-zinc-100 text-zinc-400 line-through"
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      );
+                    })}
+                  </div>
+
                   {/* Feature bullets */}
                   <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
                     {(plan.features ?? []).map((feature) => (
@@ -253,18 +317,15 @@ export function AdminPlansClient({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-4">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setEditingPlan(plan);
-                      setModalOpen(true);
-                    }}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-white px-3.5 text-xs font-bold hover:border-[var(--ink)]"
+                  <Link
+                    href={`/dashboard/admin/plans/${plan.id}`}
+                    className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--line)] bg-white px-3.5 text-xs font-bold hover:border-[var(--ink)] ${
+                      busy ? "pointer-events-none opacity-60" : ""
+                    }`}
                   >
                     <PencilIcon className="h-3.5 w-3.5" />
                     Edit
-                  </button>
+                  </Link>
                   {plan.is_active ? (
                     <ConfirmAction
                       title={`Archive ${plan.name}?`}
@@ -291,7 +352,7 @@ export function AdminPlansClient({
                       Activate
                     </button>
                   )}
-                  {subCount === 0 && (
+                  {usage.subRows === 0 && (
                     <ConfirmAction
                       title={`Delete ${plan.name}?`}
                       description="This will permanently delete this plan. This cannot be undone."
@@ -317,10 +378,50 @@ export function AdminPlansClient({
         </div>
       ) : (
         <div className="flex flex-col gap-4 rounded-[28px] border-[1.5px] border-[var(--line)] bg-white p-6">
+          {/* Plan filter pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigateSubscribers(1, search, "")}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                initialPlanFilter === ""
+                  ? "bg-[var(--ink)] text-white"
+                  : "border border-[var(--line)] bg-white text-[var(--muted)] hover:text-[var(--ink)]"
+              }`}
+            >
+              All plans ({allUsersCount})
+            </button>
+            {plans.map((p) => {
+              const count = planUsageById[p.id]?.activeUsers ?? 0;
+              const selected = initialPlanFilter === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => navigateSubscribers(1, search, p.id)}
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                    selected
+                      ? "bg-[var(--primary)] text-white"
+                      : "border border-[var(--line)] bg-white text-[var(--muted)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <span>{p.name}</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                      selected ? "bg-white/20 text-white" : "bg-[var(--bg)] text-[var(--ink)]"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              navigateSubscribers(1, search);
+              navigateSubscribers(1, search, initialPlanFilter);
             }}
             className="flex flex-wrap items-center gap-2"
           >
@@ -340,16 +441,16 @@ export function AdminPlansClient({
             >
               Search
             </button>
-            {initialSearch && (
+            {(initialSearch || initialPlanFilter) && (
               <button
                 type="button"
                 onClick={() => {
                   setSearch("");
-                  navigateSubscribers(1, "");
+                  navigateSubscribers(1, "", "");
                 }}
                 className="inline-flex min-h-9 items-center rounded-full px-3 text-xs font-bold text-[var(--muted)] hover:text-[var(--ink)]"
               >
-                Clear
+                Clear filters
               </button>
             )}
           </form>
@@ -461,18 +562,18 @@ export function AdminPlansClient({
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-4 text-xs text-[var(--muted)]">
             <span>
-              {totalUsers === 0
+              {filteredUsersTotal === 0
                 ? "0 users"
                 : `Showing ${(currentPage - 1) * pageSize + 1}–${Math.min(
                     currentPage * pageSize,
-                    totalUsers
-                  )} of ${totalUsers} users`}
+                    filteredUsersTotal
+                  )} of ${filteredUsersTotal} users`}
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={currentPage <= 1}
-                onClick={() => navigateSubscribers(currentPage - 1, initialSearch)}
+                onClick={() => navigateSubscribers(currentPage - 1, initialSearch, initialPlanFilter)}
                 className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--line)] bg-white px-3.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--ink)] disabled:pointer-events-none disabled:opacity-40"
               >
                 <ArrowLeftIcon className="h-3.5 w-3.5" />
@@ -484,7 +585,7 @@ export function AdminPlansClient({
               <button
                 type="button"
                 disabled={currentPage >= totalPages}
-                onClick={() => navigateSubscribers(currentPage + 1, initialSearch)}
+                onClick={() => navigateSubscribers(currentPage + 1, initialSearch, initialPlanFilter)}
                 className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--line)] bg-white px-3.5 text-xs font-bold text-[var(--ink)] hover:border-[var(--ink)] disabled:pointer-events-none disabled:opacity-40"
               >
                 Next
@@ -494,13 +595,6 @@ export function AdminPlansClient({
           </div>
         </div>
       )}
-
-      <AdminPlanFormModal
-        open={modalOpen}
-        plan={editingPlan}
-        nextSortOrder={plans.length + 1}
-        onClose={() => setModalOpen(false)}
-      />
     </div>
   );
 }

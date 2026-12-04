@@ -6,27 +6,21 @@ import { displayFont } from "@/lib/linkInBioTheme";
 import { CheckIcon, DesktopIcon, ImageIcon, LayersIcon, MobileIcon, PaletteIcon, PencilIcon } from "@/components/icons";
 import { useToast } from "@/components/ui/Toast";
 import { useBilling } from "@/components/billing/BillingProvider";
+import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
 import { updateTheme, type ThemeFormState } from "@/features/theme/actions";
 import { COMPANY } from "@/lib/company";
 
 const SITE_HOST = new URL(COMPANY.website).host;
 import {
   THEME_BUTTON_STYLE_OPTIONS,
+  THEME_COLOR_PRESETS,
   THEME_FONT_OPTIONS,
   THEME_TEMPLATE_OPTIONS,
 } from "@/features/theme/themeOptions";
 import type { Profile, ThemeButtonStyle, ThemeFont, ThemeLayout, ThemeTemplate } from "@/types";
 
 const HEX_PATTERN = /^#[0-9a-fA-F]{6}$/;
-const COLOR_PRESETS = [
-  "#6366F1",
-  "#4F46E5",
-  "#5B3FE0",
-  "#0B7A5C",
-  "#F59E0B",
-  "#0EA5E9",
-  "#15131C",
-];
 
 type Values = {
   template: ThemeTemplate;
@@ -60,8 +54,13 @@ export function ThemeForm({
     [profile]
   );
 
-  const { currentPlan } = useBilling();
+  const { currentPlan, openPlanModal } = useBilling();
   const hideBranding = Boolean(currentPlan?.limits?.remove_branding);
+  const allowTemplates = currentPlan ? Boolean(currentPlan.limits.allow_theme_templates) : true;
+  const allowCustomColor = currentPlan
+    ? Boolean(currentPlan.limits.allow_custom_brand_color)
+    : true;
+  const allowFonts = currentPlan ? Boolean(currentPlan.limits.allow_theme_fonts) : true;
   const [values, setValues] = useState<Values>(initialValues);
   const [saved, setSaved] = useState<Values>(initialValues);
   const [device, setDevice] = useState<"desktop" | "mobile">("mobile");
@@ -115,16 +114,28 @@ export function ThemeForm({
             aria-label="Page design"
             className="grid grid-cols-1 gap-3 sm:grid-cols-3"
           >
-            {THEME_TEMPLATE_OPTIONS.map((option) => (
-              <OptionTile
-                key={option.value}
-                selected={values.template === option.value}
-                onClick={() => setValues((prev) => ({ ...prev, template: option.value }))}
-              >
-                <span className="text-sm font-semibold">{option.label}</span>
-                <span className="text-xs text-[var(--muted)]">{option.description}</span>
-              </OptionTile>
-            ))}
+            {THEME_TEMPLATE_OPTIONS.map((option) => {
+              const locked = option.value !== "original" && !allowTemplates;
+              return (
+                <OptionTile
+                  key={option.value}
+                  selected={values.template === option.value}
+                  onClick={() => {
+                    if (locked) {
+                      openPlanModal();
+                      return;
+                    }
+                    setValues((prev) => ({ ...prev, template: option.value }));
+                  }}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+                    <span>{option.label}</span>
+                    {locked && <ProFeatureBadge />}
+                  </span>
+                  <span className="text-xs text-[var(--muted)]">{option.description}</span>
+                </OptionTile>
+              );
+            })}
           </div>
         </Card>
 
@@ -136,7 +147,7 @@ export function ThemeForm({
           description="Used for the avatar ring, backdrop and highlights on your public page."
         >
           <div role="group" aria-label="Color presets" className="flex flex-wrap items-center gap-3">
-            {COLOR_PRESETS.map((hex) => {
+            {THEME_COLOR_PRESETS.map((hex) => {
               const on = brand === hex;
               return (
                 <button
@@ -153,34 +164,63 @@ export function ThemeForm({
                 />
               );
             })}
-            <label
-              className="relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
-              style={{
-                background:
-                  "conic-gradient(var(--primary),#F59E0B,var(--success),#0EA5E9,var(--violet),var(--primary))",
-              }}
-              title="Custom color"
-            >
-              <span className="sr-only">Pick a custom color</span>
-              <input
-                type="color"
-                value={hexOk ? values.brandColor : "#6366F1"}
-                onChange={(event) =>
-                  setValues((prev) => ({ ...prev, brandColor: event.target.value.toUpperCase() }))
-                }
-                className="sr-only"
-              />
-              <span className="block h-4 w-4 rounded-full bg-white" />
-            </label>
+            {allowCustomColor ? (
+              <label
+                className="relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full"
+                style={{
+                  background:
+                    "conic-gradient(var(--primary),#F59E0B,var(--success),#0EA5E9,var(--violet),var(--primary))",
+                }}
+                title="Custom color"
+              >
+                <span className="sr-only">Pick a custom color</span>
+                <input
+                  type="color"
+                  value={hexOk ? values.brandColor : "#6366F1"}
+                  onChange={(event) =>
+                    setValues((prev) => ({ ...prev, brandColor: event.target.value.toUpperCase() }))
+                  }
+                  className="sr-only"
+                />
+                <span className="block h-4 w-4 rounded-full bg-white" />
+              </label>
+            ) : (
+              <button
+                type="button"
+                onClick={openPlanModal}
+                title="Upgrade to Pro to pick a custom color"
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-full border border-[var(--line)] bg-[var(--bg)] pr-3 pl-1.5"
+              >
+                <span
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full"
+                  style={{
+                    background:
+                      "conic-gradient(var(--primary),#F59E0B,var(--success),#0EA5E9,var(--violet),var(--primary))",
+                  }}
+                >
+                  <span className="block h-2.5 w-2.5 rounded-full bg-white" />
+                </span>
+                <span className="text-xs font-semibold text-[var(--ink)]">Custom</span>
+                <ProFeatureBadge />
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex min-w-[200px] flex-1 flex-col gap-2">
-              <label htmlFor="t-hex" className="text-[15px] font-semibold">
-                Hex code
-              </label>
+              <div className="flex items-center gap-2">
+                <label htmlFor="t-hex" className="text-[15px] font-semibold">
+                  Hex code
+                </label>
+                {!allowCustomColor && <ProFeatureBadge />}
+              </div>
               <div
-                className="flex items-center gap-3 rounded-[14px] border-[1.5px] bg-[var(--bg)] py-0 pr-3.5 pl-2 focus-within:border-[var(--accent)] focus-within:bg-white"
+                onClick={!allowCustomColor ? openPlanModal : undefined}
+                className={`flex items-center gap-3 rounded-[14px] border-[1.5px] bg-[var(--bg)] py-0 pr-3.5 pl-2 ${
+                  allowCustomColor
+                    ? "focus-within:border-[var(--accent)] focus-within:bg-white"
+                    : "cursor-pointer opacity-75"
+                }`}
                 style={{ borderColor: hexOk ? "var(--line)" : "var(--danger-ring)" }}
               >
                 <span className="block h-[34px] w-[34px] shrink-0 rounded-[10px]" style={{ background: brand }} />
@@ -188,14 +228,18 @@ export function ThemeForm({
                   id="t-hex"
                   type="text"
                   value={values.brandColor}
+                  readOnly={!allowCustomColor}
                   onChange={(event) => {
+                    if (!allowCustomColor) return;
                     let v = event.target.value.trim();
                     if (v && v.charAt(0) !== "#") v = `#${v}`;
                     setValues((prev) => ({ ...prev, brandColor: v.slice(0, 7) }));
                   }}
                   maxLength={7}
                   aria-invalid={!hexOk}
-                  className="min-h-[50px] w-full border-0 bg-transparent font-mono font-semibold uppercase outline-none"
+                  className={`min-h-[50px] w-full border-0 bg-transparent font-mono font-semibold uppercase outline-none ${
+                    !allowCustomColor ? "cursor-pointer" : ""
+                  }`}
                 />
               </div>
               {!hexOk && (
@@ -232,16 +276,28 @@ export function ThemeForm({
           description="The typeface used for your name, bio, and links."
         >
           <div role="radiogroup" aria-label="Font" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {THEME_FONT_OPTIONS.map((option) => (
-              <OptionTile
-                key={option.value}
-                selected={values.font === option.value}
-                onClick={() => setValues((prev) => ({ ...prev, font: option.value }))}
-              >
-                <span className={`text-xl ${option.sampleClass}`}>Aa</span>
-                <span className="text-sm font-semibold">{option.label}</span>
-              </OptionTile>
-            ))}
+            {THEME_FONT_OPTIONS.map((option) => {
+              const locked = option.value !== "sans" && !allowFonts;
+              return (
+                <OptionTile
+                  key={option.value}
+                  selected={values.font === option.value}
+                  onClick={() => {
+                    if (locked) {
+                      openPlanModal();
+                      return;
+                    }
+                    setValues((prev) => ({ ...prev, font: option.value }));
+                  }}
+                >
+                  <span className={`text-xl ${option.sampleClass}`}>Aa</span>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold">
+                    <span>{option.label}</span>
+                    {locked && <ProFeatureBadge />}
+                  </span>
+                </OptionTile>
+              );
+            })}
           </div>
         </Card>
 
@@ -273,13 +329,7 @@ export function ThemeForm({
         </Card>
 
         {state && "error" in state && (
-          <p
-            role="alert"
-            className="rounded-2xl border-[1.5px] px-4 py-3 text-sm font-semibold"
-            style={{ borderColor: "var(--danger-ring)", background: "var(--danger-tint)", color: "var(--danger-strong)" }}
-          >
-            {state.error}
-          </p>
+          <PlanLimitNotice error={state.error} code={state.code} />
         )}
 
         {dirty ? (

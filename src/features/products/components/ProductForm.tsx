@@ -5,7 +5,9 @@ import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { acceptFor, prepareUpload } from "@/lib/storage/uploadRules";
 import { useToast } from "@/components/ui/Toast";
+import { useBilling } from "@/components/billing/BillingProvider";
 import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
 import { CameraIcon, TrashIcon } from "@/components/icons";
 import { CURRENCIES } from "@/features/products/currencies";
 import type { ProductFormState } from "@/features/products/actions";
@@ -46,6 +48,8 @@ export function ProductForm({
   onSuccess?: () => void;
 }) {
   const toast = useToast();
+  const { currentPlan, openPlanModal } = useBilling();
+  const allowFeatured = currentPlan ? Boolean(currentPlan.limits.allow_product_featured) : true;
   const [state, formAction, pending] = useActionState<ProductFormState, FormData>(
     action,
     undefined
@@ -238,7 +242,13 @@ export function ProductForm({
           type="button"
           role="switch"
           aria-checked={isFeatured}
-          onClick={() => setIsFeatured((value) => !value)}
+          onClick={() => {
+            if (!allowFeatured && !isFeatured) {
+              openPlanModal();
+              return;
+            }
+            setIsFeatured((value) => !value);
+          }}
           className="inline-flex min-h-[48px] cursor-pointer items-center gap-3 rounded-full border-[1.5px] border-[var(--line)] bg-white py-0 pr-4 pl-2 font-semibold"
         >
           <span
@@ -250,7 +260,8 @@ export function ProductForm({
               style={{ transform: isFeatured ? "translateX(18px)" : "translateX(0)" }}
             />
           </span>
-          Featured
+          <span>Featured</span>
+          {!allowFeatured && <ProFeatureBadge />}
         </button>
         <input type="hidden" name="is_featured" value={isFeatured ? "on" : ""} />
       </div>

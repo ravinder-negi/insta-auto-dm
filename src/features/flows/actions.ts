@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { checkPlanLimit } from "@/lib/billing/limits";
+import { checkFlowPlanFeatures, checkPlanLimit } from "@/lib/billing/limits";
 import { getLinkInBioOptions } from "@/lib/linkInBio/getLinkInBioOptions";
 import type { DmFlowIntentMap, DmFlowStepOption, KeywordMatch, LinkInBioOptions } from "@/types";
 import type { FlowWizardInitialValues } from "@/features/flows/components/wizard/FlowWizard";
@@ -17,7 +17,7 @@ export type FlowFormState =
 const ATTACHMENT_TYPES = ["image", "video", "audio", "file"] as const;
 
 const MAX_BUTTONS = 3;
-const MAX_KEYWORDS = 20;
+const MAX_KEYWORDS = 200;
 // Meta's URL-button title cap is 20 chars — a longer label risks truncation
 // or rejection by Instagram's generic-template API.
 const BUTTON_LABEL_MAX_LENGTH = 20;
@@ -310,6 +310,9 @@ async function createFlowCore(formData: FormData): Promise<FlowFormState> {
   const limitCheck = await checkPlanLimit(user.id, "flows");
   if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
+  const featureCheck = await checkFlowPlanFeatures(user.id, parsed.fields);
+  if (!featureCheck.allowed) return { error: featureCheck.error, code: featureCheck.code };
+
   const { data: flow, error } = await supabase
     .from("dm_flows")
     .insert({
@@ -358,6 +361,17 @@ async function updateFlowCore(id: string, formData: FormData): Promise<FlowFormS
   if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "flows", { featureOnly: true });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
+
+  const featureCheck = await checkFlowPlanFeatures(user.id, parsed.fields);
+  if (!featureCheck.allowed) return { error: featureCheck.error, code: featureCheck.code };
+
   const { error } = await supabase
     .from("dm_flows")
     .update({
@@ -437,8 +451,17 @@ export interface FlowFormData {
  *  client, since the modal isn't backed by a server-rendered page. */
 export async function getFlowFormData(
   id?: string
-): Promise<FlowFormData | { error: string }> {
+): Promise<FlowFormData | { error: string; code?: "PLAN_LIMIT_REACHED" }> {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "flows", {
+    featureOnly: Boolean(id),
+  });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
   const accountsPromise = supabase
     .from("instagram_accounts")
@@ -527,6 +550,17 @@ function mapFlowFormAccounts(
 
 export async function toggleFlowActive(id: string, isActive: boolean) {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error("Not signed in.");
+  }
+  const limitCheck = await checkPlanLimit(user.id, "flows", { featureOnly: true });
+  if (!limitCheck.allowed) {
+    throw new Error(limitCheck.error);
+  }
+
   const { error } = await supabase
     .from("dm_flows")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })

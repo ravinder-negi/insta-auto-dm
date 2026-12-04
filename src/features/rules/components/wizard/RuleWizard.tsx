@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useState } from "react";
 import type { RuleFormState } from "@/features/rules/actions";
+import { useBilling } from "@/components/billing/BillingProvider";
+import { clampPublicReplySlots } from "@/lib/plans/limits";
 import type { LinkInBioOptions } from "@/types";
 import { WizardShell, type WizardStepMeta } from "@/components/ui/WizardShell";
 import { useInstagramMedia } from "@/lib/hooks/useInstagramMedia";
@@ -148,6 +150,7 @@ export function RuleWizard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
+  const { currentPlan } = useBilling();
   const [step, setStep] = useState(0);
   const [manualEntry, setManualEntry] = useState(false);
   const [values, setValues] = useState<RuleWizardValues>(() => ({
@@ -278,7 +281,11 @@ export function RuleWizard({
     }));
   }
 
+  const maxPublicReplies = currentPlan
+    ? clampPublicReplySlots(currentPlan.limits.max_rule_public_replies)
+    : 3;
   const publicReplies = values.public_reply_messages
+    .slice(0, maxPublicReplies)
     .map((message) => message.trim())
     .filter(Boolean);
 

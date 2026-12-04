@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import {
   INSTAGRAM_API_VERSION as API_VERSION,
   INSTAGRAM_GRAPH_BASE_URL,
@@ -347,6 +348,14 @@ export async function GET(request: NextRequest) {
 
   if (!user) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  }
+
+  const limitCheck = await checkPlanLimit(user.id, "post_insights");
+  if (!limitCheck.allowed) {
+    return NextResponse.json(
+      { error: limitCheck.error, code: limitCheck.code },
+      { status: 403 }
+    );
   }
 
   const account = (

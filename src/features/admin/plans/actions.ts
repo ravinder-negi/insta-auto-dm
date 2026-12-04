@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdminUser } from "@/lib/auth/admin";
+import { normalizePlanLimits } from "@/lib/plans/limits";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { BillingCycle, PlanLimits, SubscriptionStatus } from "@/types";
 
@@ -49,7 +50,7 @@ function normalizePlanPayload(input: PlanFormInput) {
     yearly_price_cents: Math.round(input.yearly_price_cents),
     currency: input.currency.trim().toUpperCase(),
     features: input.features.map((f) => f.trim()).filter(Boolean),
-    limits: input.limits,
+    limits: normalizePlanLimits(input.limits),
     is_popular: input.is_popular,
     is_active: input.is_active,
     sort_order: Math.round(input.sort_order),
@@ -60,7 +61,7 @@ function normalizePlanPayload(input: PlanFormInput) {
 }
 
 function revalidatePlanPaths() {
-  revalidatePath("/dashboard/admin/plans");
+  revalidatePath("/dashboard/admin/plans", "layout");
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard", "layout");
 }

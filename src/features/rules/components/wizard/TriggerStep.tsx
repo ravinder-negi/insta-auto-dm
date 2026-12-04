@@ -8,10 +8,22 @@ import {
   ShareIcon,
   VideoCameraIcon,
 } from "@/components/icons";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
+import { useBilling } from "@/components/billing/BillingProvider";
+import type { PlanLimits } from "@/types";
 import type { TriggerType } from "./shared";
+
+type TriggerFlagKey = keyof Pick<
+  PlanLimits,
+  | "allow_rule_story_reply"
+  | "allow_rule_post_share"
+  | "allow_rule_dm_keyword"
+  | "allow_rule_live_comment"
+>;
 
 const TRIGGERS: {
   value: TriggerType;
+  featureKey?: TriggerFlagKey;
   icon: typeof BoltIcon;
   bg: string;
   fg: string;
@@ -28,6 +40,7 @@ const TRIGGERS: {
   },
   {
     value: "story_reply",
+    featureKey: "allow_rule_story_reply",
     icon: CameraIcon,
     bg: "var(--tint2)",
     fg: "var(--violet)",
@@ -36,6 +49,7 @@ const TRIGGERS: {
   },
   {
     value: "post_share",
+    featureKey: "allow_rule_post_share",
     icon: ShareIcon,
     bg: "var(--success-tint)",
     fg: "var(--success-text)",
@@ -44,6 +58,7 @@ const TRIGGERS: {
   },
   {
     value: "dm_keyword",
+    featureKey: "allow_rule_dm_keyword",
     icon: ChatIcon,
     bg: "var(--neutral-tint)",
     fg: "var(--ink)",
@@ -52,6 +67,7 @@ const TRIGGERS: {
   },
   {
     value: "live_comment",
+    featureKey: "allow_rule_live_comment",
     icon: VideoCameraIcon,
     bg: "var(--warning-tint)",
     fg: "var(--warning-text)",
@@ -70,6 +86,8 @@ export function TriggerStep({
   /** Editing: the trigger can't change once the rule exists. */
   locked?: boolean;
 }) {
+  const { currentPlan, openPlanModal } = useBilling();
+
   return (
     <fieldset>
       <legend className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
@@ -85,6 +103,11 @@ export function TriggerStep({
       <div className="mt-3 flex flex-col gap-2.5">
         {TRIGGERS.map((trigger) => {
           const active = trigger.value === value;
+          const isPlanLocked = Boolean(
+            trigger.featureKey &&
+              currentPlan &&
+              !currentPlan.limits[trigger.featureKey]
+          );
 
           return (
             <button
@@ -92,8 +115,18 @@ export function TriggerStep({
               type="button"
               aria-pressed={active}
               disabled={locked}
-              onClick={() => onChange(trigger.value)}
-              className={`${locked && !active ? "opacity-50" : ""} ${locked ? "cursor-not-allowed" : ""} flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)]`}
+              onClick={() => {
+                if (isPlanLocked) {
+                  openPlanModal();
+                  return;
+                }
+                onChange(trigger.value);
+              }}
+              className={`${locked && !active ? "opacity-50" : ""} ${
+                locked ? "cursor-not-allowed" : ""
+              } ${
+                isPlanLocked && !active ? "opacity-75" : ""
+              } flex items-start gap-3.5 rounded-2xl border p-4 text-left transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)]`}
               style={
                 active
                   ? { borderColor: "var(--primary)", backgroundColor: "var(--tint-faint)", boxShadow: "0 0 0 2px color-mix(in srgb, var(--primary) 15%, transparent)" }
@@ -107,8 +140,9 @@ export function TriggerStep({
                 <trigger.icon className="h-5 w-5" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold" style={{ color: "var(--ink)" }}>
+                <span className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
                   {trigger.title}
+                  {isPlanLocked && <ProFeatureBadge />}
                 </span>
                 <span className="mt-1 block text-xs" style={{ color: "var(--muted)" }}>
                   {trigger.description}

@@ -2,11 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { checkLinkPlanFeatures, checkPlanLimit } from "@/lib/billing/limits";
 import { isHttpUrl } from "@/lib/validation/fields";
 import type { LinkIconKey, LinkType, Profile } from "@/types";
 import type { LinkFormInitialValues } from "@/features/links/components/LinkForm";
 
-export type LinkFormState = { error: string } | { ok: true } | undefined;
+export type LinkFormState =
+  | { error: string; code?: "PLAN_LIMIT_REACHED" }
+  | { ok: true }
+  | undefined;
 
 const LINK_TYPES: LinkType[] = ["website", "youtube", "blog", "product", "custom"];
 const ICON_KEYS: LinkIconKey[] = ["link", "youtube", "instagram", "globe", "mail", "custom"];
@@ -75,6 +79,12 @@ async function createLinkCore(formData: FormData): Promise<LinkFormState> {
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
 
+  const limitCheck = await checkPlanLimit(user.id, "links");
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
+
+  const featureCheck = await checkLinkPlanFeatures(user.id, parsed.fields);
+  if (!featureCheck.allowed) return { error: featureCheck.error, code: featureCheck.code };
+
   const { data: last } = await supabase
     .from("profile_links")
     .select("position")
@@ -116,6 +126,17 @@ async function updateLinkCore(id: string, formData: FormData): Promise<LinkFormS
   if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "links", { featureOnly: true });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
+
+  const featureCheck = await checkLinkPlanFeatures(user.id, parsed.fields);
+  if (!featureCheck.allowed) return { error: featureCheck.error, code: featureCheck.code };
+
   const { error } = await supabase
     .from("profile_links")
     .update({
@@ -168,6 +189,14 @@ export async function deleteLinks(ids: string[]) {
 
 export async function toggleLinkActive(id: string, isActive: boolean) {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not signed in.");
+
+  const limitCheck = await checkPlanLimit(user.id, "links", { featureOnly: true });
+  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+
   const { error } = await supabase
     .from("profile_links")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
@@ -185,6 +214,9 @@ export async function reorderLinks(orderedIds: string[]) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not signed in.");
+
+  const limitCheck = await checkPlanLimit(user.id, "links", { featureOnly: true });
+  if (!limitCheck.allowed) throw new Error(limitCheck.error);
 
   const updates = await Promise.all(
     orderedIds.map((id, index) =>
@@ -220,12 +252,15 @@ export interface LinkFormData {
  *  server-rendered page. */
 export async function getLinkFormData(
   id?: string
-): Promise<LinkFormData | { error: string }> {
+): Promise<LinkFormData | { error: string; code?: string }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "links", { featureOnly: Boolean(id) });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
   const profilePromise = supabase
     .from("profiles")

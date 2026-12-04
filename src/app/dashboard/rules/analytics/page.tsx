@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import type { ApiUsage } from "@/types";
 import { ApiUsageCard } from "@/features/analytics/components/ApiUsageCard";
 import { AnalyticsDashboard } from "@/features/analytics/components/AnalyticsDashboard";
@@ -25,6 +26,12 @@ import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/link
 const MEDIA_DETAILS_LIMIT = 12;
 
 export default async function AnalyticsPage() {
+  const access = await checkPageFeatureAccess("allow_rules", {
+    featureName: "AutoDMs",
+    description: "Trigger instant automated DMs from comments, story replies, shares, and DMs.",
+  });
+  if (access.gate) return access.gate;
+
   const supabase = await createClient();
 
   // One pre-aggregated window; every range and account filter is applied in

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ArrowLeftIcon, MailIcon } from "@/components/icons";
 import { LeadsTable } from "@/features/flows/components/LeadsTable";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
@@ -8,6 +9,18 @@ import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/link
 export default async function FlowLeadsPage(
   props: PageProps<"/dashboard/flows/[id]/leads">
 ) {
+  const access = await checkPageFeatureAccess("allow_flows", {
+    featureName: "DM Flows",
+    description: "Build multi-step conversational DM sequences with follow-ups and lead capture.",
+  });
+  if (access.gate) return access.gate;
+
+  const emailAccess = await checkPageFeatureAccess("allow_flow_email_capture", {
+    featureName: "Flow email capture",
+    description: "Collect and view visitor email leads captured inside your DM Flows.",
+  });
+  if (emailAccess.gate) return emailAccess.gate;
+
   const { id } = await props.params;
   const supabase = await createClient();
 

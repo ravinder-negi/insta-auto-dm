@@ -62,7 +62,17 @@ function readDockOpen(): boolean {
   }
 }
 
-type GatedFeatureKey = "allow_broadcasts" | "allow_lead_magnets" | "allow_products";
+type GatedFeatureKey =
+  | "allow_accounts"
+  | "allow_rules"
+  | "allow_flows"
+  | "allow_broadcasts"
+  | "allow_profile"
+  | "allow_links"
+  | "allow_socials"
+  | "allow_lead_magnets"
+  | "allow_products"
+  | "allow_theme";
 
 type NavLink = {
   href: string;
@@ -81,9 +91,24 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Automation",
     links: [
-      { href: "/dashboard/accounts", label: "Accounts", icon: UsersIcon },
-      { href: "/dashboard/rules", label: "AutoDMs", icon: BoltIcon },
-      { href: "/dashboard/flows", label: "DM Flows", icon: LayersIcon },
+      {
+        href: "/dashboard/accounts",
+        label: "Accounts",
+        icon: UsersIcon,
+        featureKey: "allow_accounts",
+      },
+      {
+        href: "/dashboard/rules",
+        label: "AutoDMs",
+        icon: BoltIcon,
+        featureKey: "allow_rules",
+      },
+      {
+        href: "/dashboard/flows",
+        label: "DM Flows",
+        icon: LayersIcon,
+        featureKey: "allow_flows",
+      },
       {
         href: "/dashboard/broadcasts",
         label: "Broadcasts",
@@ -95,9 +120,24 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: "Link-in-bio",
     links: [
-      { href: "/dashboard/profile", label: "Creator profile", icon: UserIcon },
-      { href: "/dashboard/links", label: "Links", icon: LinkIcon },
-      { href: "/dashboard/socials", label: "Social accounts", icon: ShareIcon },
+      {
+        href: "/dashboard/profile",
+        label: "Creator profile",
+        icon: UserIcon,
+        featureKey: "allow_profile",
+      },
+      {
+        href: "/dashboard/links",
+        label: "Links",
+        icon: LinkIcon,
+        featureKey: "allow_links",
+      },
+      {
+        href: "/dashboard/socials",
+        label: "Social accounts",
+        icon: ShareIcon,
+        featureKey: "allow_socials",
+      },
       {
         href: "/dashboard/lead-magnets",
         label: "Lead magnets",
@@ -110,7 +150,12 @@ const NAV_GROUPS: NavGroup[] = [
         icon: ShoppingBagIcon,
         featureKey: "allow_products",
       },
-      { href: "/dashboard/theme", label: "Design", icon: PaletteIcon },
+      {
+        href: "/dashboard/theme",
+        label: "Design",
+        icon: PaletteIcon,
+        featureKey: "allow_theme",
+      },
     ],
   },
   {
@@ -433,7 +478,7 @@ function SidebarNavItem({
 }) {
   const { currentPlan, openPlanModal } = useBilling();
   const isLocked = Boolean(
-    link.featureKey && currentPlan && !currentPlan.limits[link.featureKey]
+    link.featureKey && currentPlan && currentPlan.limits[link.featureKey] === false
   );
 
   if (isLocked) {

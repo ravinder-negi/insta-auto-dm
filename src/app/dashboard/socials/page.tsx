@@ -1,10 +1,17 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { SocialsForm } from "@/features/socials/components/SocialsForm";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
 import type { ProfileSocial } from "@/types";
 
 export default async function SocialsPage() {
+  const access = await checkPageFeatureAccess("allow_socials", {
+    featureName: "Social accounts",
+    description: "Link your YouTube, TikTok, X, and other social channels on your link-in-bio page.",
+  });
+  if (access.gate) return access.gate;
+
   const supabase = await createClient();
   const {
     data: { user },

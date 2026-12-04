@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { CloseIcon, InstagramIcon, PlusIcon } from "@/components/icons";
+import { PlanLimitModalCard } from "@/components/billing/PlanLimitNotice";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { WizardShellSkeleton } from "@/components/ui/WizardShell";
 import {
@@ -16,7 +17,7 @@ import { RuleWizard } from "./wizard/RuleWizard";
 
 type LoadState =
   | { status: "loading" }
-  | { status: "error"; message: string }
+  | { status: "error"; message: string; code?: string }
   | ({ status: "ready" } & RuleFormData);
 
 /** Mounted only while open (the caller gates it with `{open && <RuleFormModal
@@ -40,7 +41,7 @@ export function RuleFormModal({
     getRuleFormData(ruleId).then((result) => {
       if (cancelled) return;
       if ("error" in result) {
-        setData({ status: "error", message: result.error });
+        setData({ status: "error", message: result.error, code: result.code });
         return;
       }
       setData({ status: "ready", ...result });
@@ -89,12 +90,12 @@ export function RuleFormModal({
           {data.status === "loading" && <WizardShellSkeleton stepCount={5} />}
 
           {data.status === "error" && (
-            <div
-              className="rounded-[30px] border px-5 py-6 text-sm font-semibold"
-              style={{ borderColor: "var(--danger-border)", backgroundColor: "var(--danger-tint-faint)", color: "var(--danger-deep)" }}
-            >
-              {data.message}
-            </div>
+            <PlanLimitModalCard
+              message={data.message}
+              code={data.code}
+              limitTitle="AutoDM limit reached"
+              onClose={onClose}
+            />
           )}
 
           {data.status === "ready" && data.accounts.length === 0 && (

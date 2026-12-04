@@ -100,6 +100,14 @@ async function updateLeadMagnetCore(id: string, formData: FormData): Promise<Lea
   if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "lead_magnets", { featureOnly: true });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
+
   const { error } = await supabase
     .from("lead_magnets")
     .update({
@@ -149,6 +157,14 @@ export async function deleteLeadMagnets(ids: string[]) {
 
 export async function toggleLeadMagnetActive(id: string, isActive: boolean) {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not signed in.");
+
+  const limitCheck = await checkPlanLimit(user.id, "lead_magnets", { featureOnly: true });
+  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+
   const { error } = await supabase
     .from("lead_magnets")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
@@ -192,12 +208,17 @@ export interface LeadMagnetFormData {
  *  by a server-rendered page, so it fetches on mount instead. */
 export async function getLeadMagnetFormData(
   id?: string
-): Promise<LeadMagnetFormData | { error: string }> {
+): Promise<LeadMagnetFormData | { error: string; code?: string }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "lead_magnets", {
+    featureOnly: Boolean(id),
+  });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
   if (!id) {
     return { userId: user.id };

@@ -2,6 +2,8 @@
 
 import { Avatar } from "@/components/ui/Avatar";
 import { fieldClass } from "@/components/ui/controls";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
+import { useBilling } from "@/components/billing/BillingProvider";
 import {
   CheckIcon,
   ImageIcon,
@@ -113,6 +115,10 @@ export function PostStep({
   manualEntry: boolean;
   onManualEntryChange: (manual: boolean) => void;
 }) {
+  const { currentPlan, openPlanModal } = useBilling();
+  const canUseAnyMedia = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_any_media)
+    : true;
   const scopes = SCOPES[triggerType];
   const activeScope = scopes.find((item) => item.value === scope);
   const isStory = triggerType === "story_reply";
@@ -169,21 +175,31 @@ export function PostStep({
           <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {scopes.map((option) => {
               const active = option.value === scope;
+              const isAnyLocked = option.value === "any" && !canUseAnyMedia;
 
               return (
                 <button
                   key={option.value}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => onScopeChange(option.value)}
-                  className="flex items-center justify-center rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)]"
+                  onClick={() => {
+                    if (isAnyLocked && !active) {
+                      openPlanModal();
+                      return;
+                    }
+                    onScopeChange(option.value);
+                  }}
+                  className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-all duration-200 hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-faint-bg)] ${
+                    isAnyLocked && !active ? "opacity-75" : ""
+                  }`}
                   style={
                     active
                       ? { borderColor: "var(--primary)", backgroundColor: "var(--tint-faint)", color: "var(--primary-strong)", boxShadow: "0 0 0 2px color-mix(in srgb, var(--primary) 15%, transparent)" }
                       : { borderColor: "var(--line)", backgroundColor: "#fff", color: "var(--ink)" }
                   }
                 >
-                  {option.label}
+                  <span>{option.label}</span>
+                  {isAnyLocked && <ProFeatureBadge />}
                 </button>
               );
             })}

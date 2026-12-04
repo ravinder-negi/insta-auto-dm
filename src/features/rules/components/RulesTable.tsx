@@ -25,6 +25,7 @@ import {
   TrashIcon,
 } from "@/components/icons";
 import { Spinner } from "@/components/ui/Spinner";
+import { useBilling } from "@/components/billing/BillingProvider";
 import { useToast } from "@/components/ui/Toast";
 import { deleteRule, deleteRules, duplicateRule, toggleRuleActive } from "@/features/rules/actions";
 import { NewRuleButton } from "./NewRuleButton";
@@ -201,6 +202,7 @@ function SelectBox({
 
 function RuleActions({
   rule,
+  showLeads,
   onToggle,
   onPreview,
   onEdit,
@@ -208,6 +210,7 @@ function RuleActions({
   onDelete,
 }: {
   rule: RuleTableRow;
+  showLeads: boolean;
   onToggle: () => void;
   onPreview: () => void;
   onEdit: () => void;
@@ -225,15 +228,17 @@ function RuleActions({
       <form action={onDuplicate}>
         <DuplicateButton />
       </form>
-      <Link
-        href={`/dashboard/rules/${rule.id}/leads`}
-        title="View collected emails"
-        aria-label={`View emails collected by ${rule.name}`}
-        className={iconButtonClass}
-        style={iconButtonStyle}
-      >
-        <MailIcon className="h-4 w-4" />
-      </Link>
+      {showLeads && (
+        <Link
+          href={`/dashboard/rules/${rule.id}/leads`}
+          title="View collected emails"
+          aria-label={`View emails collected by ${rule.name}`}
+          className={iconButtonClass}
+          style={iconButtonStyle}
+        >
+          <MailIcon className="h-4 w-4" />
+        </Link>
+      )}
       <ConfirmAction
         action={async () => onDelete()}
         title="Delete this AutoDM?"
@@ -270,6 +275,10 @@ export function RulesTable({
   const [view, setView] = useState<ViewMode>(initialView);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toast = useToast();
+  const { currentPlan } = useBilling();
+  const canCaptureEmail = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_email_capture)
+    : true;
   const router = useRouter();
 
 
@@ -527,6 +536,7 @@ export function RulesTable({
                 <div className="flex items-center gap-2 border-t pt-4" style={{ borderColor: "var(--line)" }}>
                   <RuleActions
                     rule={rule}
+                    showLeads={canCaptureEmail}
                     onToggle={() => handleToggle(rule.id, rule.name, !rule.is_active)}
                     onPreview={() => setPreviewRuleId(rule.id)}
                     onEdit={() => setEditRuleId(rule.id)}
@@ -577,6 +587,7 @@ export function RulesTable({
                 <StatusPill status={rStatus} />
                 <RuleActions
                   rule={rule}
+                  showLeads={canCaptureEmail}
                   onToggle={() => handleToggle(rule.id, rule.name, !rule.is_active)}
                   onPreview={() => setPreviewRuleId(rule.id)}
                   onEdit={() => setEditRuleId(rule.id)}

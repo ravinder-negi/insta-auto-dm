@@ -17,11 +17,14 @@ import {
   ExternalLinkIcon,
   GridIcon,
   LayersIcon,
+  LockIcon,
   PlusIcon,
   RefreshIcon,
+  SparkleIcon,
   TrashIcon,
   UserIcon,
 } from "@/components/icons";
+import { useBilling } from "@/components/billing/BillingProvider";
 import { useToast } from "@/components/ui/Toast";
 import { disconnectAccount, toggleAccountActive } from "@/features/accounts/actions";
 import type { NormalizedMediaItem } from "@/lib/instagram/insightsTypes";
@@ -107,6 +110,10 @@ export function AccountsList({
   now: number;
 }) {
   const toast = useToast();
+  const { currentPlan, openPlanModal } = useBilling();
+  const canViewPostInsights = currentPlan
+    ? Boolean(currentPlan.limits.allow_post_insights)
+    : true;
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -426,16 +433,23 @@ export function AccountsList({
                         }`}
                       />
                       <span>{tab.label}</span>
-                      {tab.count !== null && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums transition-colors ${
-                            isActive
-                              ? "bg-[var(--tint)] text-[var(--primary)]"
-                              : "bg-black/[0.04] text-[var(--muted)]"
-                          }`}
-                        >
-                          {tab.count}
+                      {tab.id === "posts" && !canViewPostInsights ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold tracking-wide text-amber-800 uppercase">
+                          <LockIcon className="h-2.5 w-2.5" />
+                          Pro
                         </span>
+                      ) : (
+                        tab.count !== null && (
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums transition-colors ${
+                              isActive
+                                ? "bg-[var(--tint)] text-[var(--primary)]"
+                                : "bg-black/[0.04] text-[var(--muted)]"
+                            }`}
+                          >
+                            {tab.count}
+                          </span>
+                        )
                       )}
                       {isActive && (
                         <span
@@ -579,7 +593,43 @@ export function AccountsList({
                   </>
                 )}
 
-                {activeTab === "posts" && !selected.tokenExpired && (
+                {activeTab === "posts" && !canViewPostInsights && (
+                  <div
+                    className="flex flex-col items-center gap-4 rounded-[26px] border border-dashed px-6 py-12 text-center"
+                    style={{ borderColor: "var(--line)", backgroundColor: "var(--bg)" }}
+                  >
+                    <span
+                      className="flex h-12 w-12 items-center justify-center rounded-2xl"
+                      style={{ backgroundColor: "var(--tint)", color: "var(--primary)" }}
+                    >
+                      <LockIcon className="h-5 w-5" />
+                    </span>
+                    <div className="max-w-md">
+                      <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-amber-800 uppercase">
+                        Upgrade required
+                      </span>
+                      <h4 className="mt-2 text-lg font-extrabold tracking-tight">
+                        Unlock Posts &amp; Reel Insights
+                      </h4>
+                      <p className="mt-1 text-sm" style={{ color: "var(--muted)" }}>
+                        Inspect live reach, views, watch time, saves, and engagement across your
+                        Instagram posts and reels. Your current{" "}
+                        <strong>{currentPlan?.name ?? "Free"}</strong> plan does not include post
+                        insights.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openPlanModal}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--primary)] px-6 text-sm font-bold text-white transition-all hover:brightness-110"
+                    >
+                      <SparkleIcon className="h-4 w-4" />
+                      Upgrade plan
+                    </button>
+                  </div>
+                )}
+
+                {activeTab === "posts" && canViewPostInsights && !selected.tokenExpired && (
                   <AccountPostsGrid
                     accountId={selected.id}
                     handle={handle}
@@ -588,7 +638,7 @@ export function AccountsList({
                 )}
               </div>
 
-              {selectedPost && !selected.tokenExpired && (
+              {selectedPost && canViewPostInsights && !selected.tokenExpired && (
                 <PostInsightsModal
                   accountId={selected.id}
                   handle={handle}

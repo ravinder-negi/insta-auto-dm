@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { checkPlanLimit } from "@/lib/billing/limits";
+import { checkPlanLimit, checkRulePlanFeatures } from "@/lib/billing/limits";
 import { getLinkInBioOptions } from "@/lib/linkInBio/getLinkInBioOptions";
 import type { LinkInBioOptions } from "@/types";
 import {
@@ -33,8 +33,8 @@ const DM_REPEAT_DAYS = [1, 7, 30] as const;
 
 type TriggerType = (typeof TRIGGER_TYPES)[number];
 
-const MAX_KEYWORDS = 20;
-const MAX_PUBLIC_REPLIES = 3;
+const MAX_KEYWORDS = 200;
+const MAX_PUBLIC_REPLIES = 20;
 const PUBLIC_REPLY_MAX_LENGTH = 140;
 const MAX_BUTTONS = 3;
 // Meta's URL-button title cap is 20 chars — a longer label risks truncation
@@ -463,6 +463,12 @@ async function createRuleCore(formData: FormData): Promise<RuleFormState> {
   const limitCheck = await checkPlanLimit(user.id, "rules");
   if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
+  const featureCheck = await checkRulePlanFeatures(user.id, {
+    ...parsed.fields,
+    followup_count: parsed.followups.length,
+  });
+  if (!featureCheck.allowed) return { error: featureCheck.error, code: featureCheck.code };
+
   const { data: created, error } = await supabase
     .from("automation_rules")
     .insert({
@@ -515,6 +521,20 @@ async function updateRuleCore(
   delete editableFields.trigger_type;
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "rules", { featureOnly: true });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
+
+  const featureCheck = await checkRulePlanFeatures(user.id, {
+    ...parsed.fields,
+    followup_count: parsed.followups.length,
+  });
+  if (!featureCheck.allowed) return { error: featureCheck.error, code: featureCheck.code };
+
   const { error } = await supabase
     .from("automation_rules")
     .update({ ...editableFields, updated_at: new Date().toISOString() })
@@ -552,8 +572,17 @@ export interface RuleFormData {
  *  client, since the modal isn't backed by a server-rendered page anymore. */
 export async function getRuleFormData(
   id?: string
-): Promise<RuleFormData | { error: string }> {
+): Promise<RuleFormData | { error: string; code?: "PLAN_LIMIT_REACHED" }> {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "rules", {
+    featureOnly: Boolean(id),
+  });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
   const accountsPromise = supabase
     .from("instagram_accounts")
@@ -671,6 +700,17 @@ export async function deleteRules(ids: string[]) {
 
 export async function toggleRuleActive(id: string, isActive: boolean) {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error("Not signed in.");
+  }
+  const limitCheck = await checkPlanLimit(user.id, "rules", { featureOnly: true });
+  if (!limitCheck.allowed) {
+    throw new Error(limitCheck.error);
+  }
+
   const { error } = await supabase
     .from("automation_rules")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
@@ -685,6 +725,17 @@ export async function toggleRuleActive(id: string, isActive: boolean) {
 
 export async function duplicateRule(id: string) {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    throw new Error("Not signed in.");
+  }
+  const limitCheck = await checkPlanLimit(user.id, "rules");
+  if (!limitCheck.allowed) {
+    throw new Error(limitCheck.error);
+  }
+
   const { data: rule, error: readError } = await supabase
     .from("automation_rules")
     .select(
@@ -698,6 +749,37 @@ export async function duplicateRule(id: string) {
   }
   if (!rule) {
     throw new Error("AutoDM not found.");
+  }
+
+  const { data: sourceFollowups, error: followupsReadError } = await supabase
+    .from("automation_rule_followups")
+    .select("step_order, delay_minutes, message")
+    .eq("automation_rule_id", id)
+    .order("step_order");
+
+  if (followupsReadError) {
+    throw new Error(followupsReadError.message);
+  }
+
+  const featureCheck = await checkRulePlanFeatures(user.id, {
+    trigger_type: rule.trigger_type as string,
+    instagram_media_id: rule.instagram_media_id as string | null,
+    instagram_media_shortcode: rule.instagram_media_shortcode as string | null,
+    keyword_match: rule.keyword_match as string,
+    keywords: (rule.keywords as string[] | null) ?? [],
+    excluded_keywords: (rule.excluded_keywords as string[] | null) ?? [],
+    send_public_reply: Boolean(rule.send_public_reply),
+    public_reply_messages: (rule.public_reply_messages as string[] | null) ?? [],
+    require_follow: Boolean(rule.require_follow),
+    collect_email: Boolean(rule.collect_email),
+    dm_buttons: Array.isArray(rule.dm_buttons) ? rule.dm_buttons : [],
+    dm_card_subtitle: (rule.dm_card_subtitle as string | null) ?? null,
+    dm_default_action_url: (rule.dm_default_action_url as string | null) ?? null,
+    attachment_url: (rule.attachment_url as string | null) ?? null,
+    followup_count: sourceFollowups?.length ?? 0,
+  });
+  if (!featureCheck.allowed) {
+    throw new Error(featureCheck.error);
   }
 
   const { data: copy, error } = await supabase
@@ -714,17 +796,9 @@ export async function duplicateRule(id: string) {
     throw new Error(error.message);
   }
 
-  const { data: followups, error: followupsReadError } = await supabase
-    .from("automation_rule_followups")
-    .select("step_order, delay_minutes, message")
-    .eq("automation_rule_id", id)
-    .order("step_order");
-
-  const followupError =
-    followupsReadError?.message ??
-    (followups?.length
-      ? await replaceFollowups(supabase, copy.id as string, followups as RuleFollowup[])
-      : null);
+  const followupError = sourceFollowups?.length
+    ? await replaceFollowups(supabase, copy.id as string, sourceFollowups as RuleFollowup[])
+    : null;
 
   if (followupError) {
     // The copy would silently be missing its follow-ups; remove it instead.

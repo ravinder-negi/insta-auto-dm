@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
+import { useBilling } from "@/components/billing/BillingProvider";
 import { useToast } from "@/components/ui/Toast";
 import { LinkInBioRowMenu } from "@/components/ui/LinkInBioRowMenu";
 import {
@@ -17,6 +18,7 @@ import {
   GridIcon,
   GripIcon,
   ListIcon,
+  LockIcon,
   PencilIcon,
   PlusIcon,
   SearchIcon,
@@ -61,6 +63,8 @@ export function ProductsList({
 }) {
   const toast = useToast();
   const router = useRouter();
+  const { currentPlan, openPlanModal } = useBilling();
+  const allowFeatured = currentPlan ? Boolean(currentPlan.limits.allow_product_featured) : true;
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -118,6 +122,13 @@ export function ProductsList({
   }
 
   async function handleToggleFeatured(id: string, name: string, nextFeatured: boolean) {
+    if (nextFeatured && !allowFeatured) {
+      toast.info(
+        `Featured product badges are not included in the ${currentPlan?.name ?? "Free"} plan.`
+      );
+      openPlanModal();
+      return;
+    }
     try {
       await toggleProductFeatured(id, nextFeatured);
       toast.success(`"${name}" ${nextFeatured ? "featured" : "unfeatured"}.`);
@@ -305,6 +316,7 @@ export function ProductsList({
               onConfirmDelete={() => handleDelete(product.id, product.name)}
               onEdit={() => setEditProductId(product.id)}
               onToggleActive={() => handleToggleActive(product.id, product.name, !product.is_active)}
+              allowFeatured={allowFeatured}
               onToggleFeatured={() =>
                 handleToggleFeatured(product.id, product.name, !product.is_featured)
               }
@@ -335,6 +347,7 @@ export function ProductsList({
               onConfirmDelete={() => handleDelete(product.id, product.name)}
               onEdit={() => setEditProductId(product.id)}
               onToggleActive={() => handleToggleActive(product.id, product.name, !product.is_active)}
+              allowFeatured={allowFeatured}
               onToggleFeatured={() =>
                 handleToggleFeatured(product.id, product.name, !product.is_featured)
               }
@@ -428,6 +441,7 @@ function ProductCard({
   onConfirmDelete,
   onEdit,
   onToggleActive,
+  allowFeatured,
   onToggleFeatured,
   onMoveUp,
   onMoveDown,
@@ -441,6 +455,7 @@ function ProductCard({
   onConfirmDelete: () => void;
   onEdit: () => void;
   onToggleActive: () => void;
+  allowFeatured: boolean;
   onToggleFeatured: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
@@ -485,13 +500,27 @@ function ProductCard({
           <IconCircleButton label="Edit product" onClick={onEdit}>
             <PencilIcon className="h-[17px] w-[17px]" />
           </IconCircleButton>
-          <IconCircleButton
-            label={product.is_featured ? "Unfeature product" : "Feature product"}
-            onClick={onToggleFeatured}
-            tone="star"
-          >
-            <StarIcon className={`h-[17px] w-[17px] ${product.is_featured ? "" : "opacity-40"}`} />
-          </IconCircleButton>
+          {allowFeatured || product.is_featured ? (
+            <IconCircleButton
+              label={product.is_featured ? "Unfeature product" : "Feature product"}
+              onClick={onToggleFeatured}
+              tone="star"
+            >
+              <StarIcon className={`h-[17px] w-[17px] ${product.is_featured ? "" : "opacity-40"}`} />
+            </IconCircleButton>
+          ) : (
+            <button
+              type="button"
+              onClick={onToggleFeatured}
+              aria-label="Feature product (Pro)"
+              title="Upgrade to Pro to feature products"
+              className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
+            >
+              <StarIcon className="h-3.5 w-3.5" />
+              <LockIcon className="h-2.5 w-2.5" />
+              <span>Pro</span>
+            </button>
+          )}
           <IconCircleButton label="Delete product" onClick={onAskDelete} tone="red">
             <TrashIcon className="h-[17px] w-[17px]" />
           </IconCircleButton>
@@ -519,6 +548,7 @@ function ProductRow({
   onConfirmDelete,
   onEdit,
   onToggleActive,
+  allowFeatured,
   onToggleFeatured,
   onMoveUp,
   onMoveDown,
@@ -538,6 +568,7 @@ function ProductRow({
   onConfirmDelete: () => void;
   onEdit: () => void;
   onToggleActive: () => void;
+  allowFeatured: boolean;
   onToggleFeatured: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
@@ -591,13 +622,27 @@ function ProductRow({
           <IconCircleButton label="Edit product" onClick={onEdit}>
             <PencilIcon className="h-[17px] w-[17px]" />
           </IconCircleButton>
-          <IconCircleButton
-            label={product.is_featured ? "Unfeature product" : "Feature product"}
-            onClick={onToggleFeatured}
-            tone="star"
-          >
-            <StarIcon className={`h-[17px] w-[17px] ${product.is_featured ? "" : "opacity-40"}`} />
-          </IconCircleButton>
+          {allowFeatured || product.is_featured ? (
+            <IconCircleButton
+              label={product.is_featured ? "Unfeature product" : "Feature product"}
+              onClick={onToggleFeatured}
+              tone="star"
+            >
+              <StarIcon className={`h-[17px] w-[17px] ${product.is_featured ? "" : "opacity-40"}`} />
+            </IconCircleButton>
+          ) : (
+            <button
+              type="button"
+              onClick={onToggleFeatured}
+              aria-label="Feature product (Pro)"
+              title="Upgrade to Pro to feature products"
+              className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
+            >
+              <StarIcon className="h-3.5 w-3.5" />
+              <LockIcon className="h-2.5 w-2.5" />
+              <span>Pro</span>
+            </button>
+          )}
           <IconCircleButton label="Delete product" onClick={onAskDelete} tone="red">
             <TrashIcon className="h-[17px] w-[17px]" />
           </IconCircleButton>

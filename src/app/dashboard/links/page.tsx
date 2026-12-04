@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ExternalLinkIcon, PlusIcon } from "@/components/icons";
 import { LinksList } from "@/features/links/components/LinksList";
 import { NewLinkButton } from "@/features/links/components/NewLinkButton";
@@ -9,6 +10,12 @@ import { getViewPreference } from "@/lib/viewPreference/server";
 import { VIEW_PREFERENCE_KEYS } from "@/lib/viewPreference/keys";
 
 export default async function LinksPage() {
+  const access = await checkPageFeatureAccess("allow_links", {
+    featureName: "Links",
+    description: "Add, organize, and highlight custom links on your link-in-bio page.",
+  });
+  if (access.gate) return access.gate;
+
   const initialView = await getViewPreference(VIEW_PREFERENCE_KEYS.links, ["grid", "list"] as const, "grid");
   const supabase = await createClient();
   const {

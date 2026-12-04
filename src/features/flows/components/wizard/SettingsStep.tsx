@@ -1,6 +1,9 @@
 "use client";
 
 import { fieldClass } from "@/components/ui/controls";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
+import { useBilling } from "@/components/billing/BillingProvider";
+import { clampPublicReplySlots } from "@/lib/plans/limits";
 import { PUBLIC_REPLY_MAX_LENGTH, PUBLIC_REPLY_SLOTS } from "./shared";
 
 export function SettingsStep({
@@ -14,9 +17,17 @@ export function SettingsStep({
   publicReplyMessages: string[];
   onPublicReplyMessagesChange: (values: string[]) => void;
 }) {
+  const { currentPlan, openPlanModal } = useBilling();
+  const canUsePublicReply = currentPlan
+    ? Boolean(currentPlan.limits.allow_flow_public_reply)
+    : true;
+  const publicReplySlots = currentPlan
+    ? clampPublicReplySlots(currentPlan.limits.max_flow_public_replies)
+    : PUBLIC_REPLY_SLOTS;
+
   function setReplyAt(index: number, message: string) {
     const next = Array.from(
-      { length: PUBLIC_REPLY_SLOTS },
+      { length: publicReplySlots },
       (_, slot) => publicReplyMessages[slot] ?? ""
     );
     next[index] = message.slice(0, PUBLIC_REPLY_MAX_LENGTH);
@@ -27,8 +38,9 @@ export function SettingsStep({
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
-            Auto-Reply to comments on the post
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
+            <span>Auto-Reply to comments on the post</span>
+            {!canUsePublicReply && <ProFeatureBadge />}
           </p>
           <p className="mt-0.5 text-xs" style={{ color: "var(--muted)" }}>
             Posts a public reply under the commenter&apos;s comment (e.g.
@@ -40,7 +52,13 @@ export function SettingsStep({
           <input
             type="checkbox"
             checked={sendPublicReply}
-            onChange={(event) => onSendPublicReplyChange(event.target.checked)}
+            onChange={(event) => {
+              if (!canUsePublicReply && event.target.checked) {
+                openPlanModal();
+                return;
+              }
+              onSendPublicReplyChange(event.target.checked);
+            }}
             className="peer sr-only"
           />
           <div className="h-6 w-11 rounded-full bg-[var(--secondary-pale)] transition-colors peer-checked:bg-[var(--success)]" />
@@ -50,13 +68,26 @@ export function SettingsStep({
 
       {sendPublicReply && (
         <div className="flex flex-col gap-3.5">
-          <p className="text-xs" style={{ color: "var(--muted)" }}>
-            Write up to {PUBLIC_REPLY_SLOTS} replies — one is picked at random
-            per comment so your replies don&apos;t look like a bot. Automating
-            comment replies carries risk; keep them varied and human.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs" style={{ color: "var(--muted)" }}>
+              {publicReplySlots === 1
+                ? "This reply is posted publicly under matching comments."
+                : `Write up to ${publicReplySlots} replies — one is picked at random per comment so your replies don't look like a bot.`}
+            </p>
+            {publicReplySlots === 1 && (
+              <button
+                type="button"
+                onClick={openPlanModal}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
+                style={{ color: "var(--primary)" }}
+              >
+                <span>Unlock rotating replies</span>
+                <ProFeatureBadge />
+              </button>
+            )}
+          </div>
 
-          {Array.from({ length: PUBLIC_REPLY_SLOTS }).map((_, index) => {
+          {Array.from({ length: publicReplySlots }).map((_, index) => {
             const value = publicReplyMessages[index] ?? "";
 
             return (

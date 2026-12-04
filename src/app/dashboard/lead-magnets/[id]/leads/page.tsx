@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ArrowLeftIcon, MailIcon } from "@/components/icons";
 import { LeadsTable } from "@/features/flows/components/LeadsTable";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
@@ -11,6 +12,12 @@ export default async function LeadMagnetLeadsPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const access = await checkPageFeatureAccess("allow_lead_magnets", {
+    featureName: "Lead magnets",
+    description: "Offer downloadable files and free resources on your link-in-bio page to capture emails.",
+  });
+  if (access.gate) return access.gate;
+
   const { id } = await params;
   const supabase = await createClient();
   const {

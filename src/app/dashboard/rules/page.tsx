@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import type { AutomationRule, InstagramAccount } from "@/types";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { AutomationHero } from "@/components/ui/AutomationHero";
@@ -33,6 +34,12 @@ type RuleQueryRow = Pick<
 };
 
 export default async function RulesPage(props: PageProps<"/dashboard/rules">) {
+  const access = await checkPageFeatureAccess("allow_rules", {
+    featureName: "AutoDMs",
+    description: "Trigger instant automated DMs from comments, story replies, shares, and DMs.",
+  });
+  if (access.gate) return access.gate;
+
   const openNew = (await props.searchParams).new === "1";
   const initialView = await getViewPreference(VIEW_PREFERENCE_KEYS.rules, ["card", "list"] as const, "card");
   const supabase = await createClient();

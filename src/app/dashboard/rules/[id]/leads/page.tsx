@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ArrowLeftIcon, MailIcon } from "@/components/icons";
 import { LeadsTable } from "@/features/flows/components/LeadsTable";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
@@ -8,6 +9,18 @@ import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/link
 export default async function RuleLeadsPage(
   props: PageProps<"/dashboard/rules/[id]/leads">
 ) {
+  const access = await checkPageFeatureAccess("allow_rules", {
+    featureName: "AutoDMs",
+    description: "Trigger instant automated DMs from comments, story replies, shares, and DMs.",
+  });
+  if (access.gate) return access.gate;
+
+  const emailAccess = await checkPageFeatureAccess("allow_rule_email_capture", {
+    featureName: "Email capture",
+    description: "Collect and view visitor email leads captured inside your AutoDMs.",
+  });
+  if (emailAccess.gate) return emailAccess.gate;
+
   const { id } = await props.params;
   const supabase = await createClient();
 

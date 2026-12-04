@@ -2,6 +2,8 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { WizardShell, type WizardStepMeta } from "@/components/ui/WizardShell";
+import { useBilling } from "@/components/billing/BillingProvider";
+import { clampPublicReplySlots } from "@/lib/plans/limits";
 import { useInstagramMedia } from "@/lib/hooks/useInstagramMedia";
 import type { FlowFormState, FlowStepInput } from "@/features/flows/actions";
 import type { LinkInBioOptions } from "@/types";
@@ -127,6 +129,12 @@ export function FlowWizard({
         : DEFAULT_PUBLIC_REPLY_MESSAGES
   );
 
+  const { currentPlan } = useBilling();
+  const maxPublicReplies = currentPlan
+    ? clampPublicReplySlots(currentPlan.limits.max_flow_public_replies)
+    : 3;
+  const visiblePublicReplies = publicReplyMessages.slice(0, maxPublicReplies);
+
   const account = accounts.find((option) => option.id === selectedAccountId);
   const media = useInstagramMedia(selectedAccountId, "post");
 
@@ -171,7 +179,7 @@ export function FlowWizard({
     (mediaScope !== "specific" || instagramMediaId.trim().length > 0) &&
       (keywordMatch !== "specific" || keywords.length > 0),
     steps.length > 0 && stepsValid,
-    !sendPublicReply || (publicReplyMessages[0]?.trim().length ?? 0) > 0,
+    !sendPublicReply || (visiblePublicReplies[0]?.trim().length ?? 0) > 0,
   ];
 
   const isLastStep = step === STEPS.length - 1;
@@ -207,7 +215,7 @@ export function FlowWizard({
           <input
             type="hidden"
             name="public_reply_messages"
-            value={JSON.stringify(publicReplyMessages)}
+            value={JSON.stringify(visiblePublicReplies)}
           />
         </>
       )}

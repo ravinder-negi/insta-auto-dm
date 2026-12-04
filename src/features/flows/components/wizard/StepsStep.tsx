@@ -14,6 +14,8 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DmAttachmentUpload } from "@/components/ui/DmAttachmentUpload";
 import { LinkInBioPicker, shouldReplaceButtonLabel } from "@/components/ui/LinkInBioPicker";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
+import { useBilling } from "@/components/billing/BillingProvider";
 import type { DmAttachmentKind } from "@/lib/storage/uploadRules";
 import type { FlowStepInput } from "@/features/flows/actions";
 import type { LinkInBioOptions } from "@/types";
@@ -38,11 +40,19 @@ export function StepsStep({
   onChange: (steps: FlowStepInput[]) => void;
   linkInBio?: LinkInBioOptions;
 }) {
+  const { currentPlan, openPlanModal } = useBilling();
+  const maxSteps = currentPlan ? currentPlan.limits.max_flow_steps : null;
+  const atStepLimit = maxSteps !== null && steps.length >= maxSteps;
+
   function updateStep(index: number, patch: Partial<FlowStepInput>) {
     onChange(steps.map((step, i) => (i === index ? { ...step, ...patch } : step)));
   }
 
   function addStep() {
+    if (atStepLimit) {
+      openPlanModal();
+      return;
+    }
     onChange([...steps, emptyStep()]);
   }
 
@@ -52,20 +62,31 @@ export function StepsStep({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-1.5 text-xs" style={{ color: "var(--muted)" }}>
           Define the sequence of DMs this flow sends, one at a time.
           <FlowHelpPopover onUseExample={() => onChange(EXAMPLE_FLOW)} />
         </p>
-        <button
-          type="button"
-          onClick={addStep}
-          className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold hover:underline"
-          style={{ color: "var(--primary)" }}
-        >
-          <PlusIcon className="h-3.5 w-3.5" />
-          Add step
-        </button>
+        <div className="flex items-center gap-2.5">
+          {maxSteps !== null && (
+            <span
+              className="text-xs font-semibold"
+              style={{ color: atStepLimit ? "var(--warning-text)" : "var(--muted)" }}
+            >
+              {steps.length}/{maxSteps} {maxSteps === 1 ? "step" : "steps"}
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={addStep}
+            className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold hover:underline"
+            style={{ color: "var(--primary)" }}
+          >
+            <PlusIcon className="h-3.5 w-3.5" />
+            Add step
+            {atStepLimit && <ProFeatureBadge />}
+          </button>
+        </div>
       </div>
 
       {steps.map((step, index) => (
@@ -98,6 +119,14 @@ function StepEditor({
   onChange: (patch: Partial<FlowStepInput>) => void;
   onRemove: () => void;
 }) {
+  const { currentPlan, openPlanModal } = useBilling();
+  const canButtons = currentPlan ? Boolean(currentPlan.limits.allow_flow_buttons) : true;
+  const canAttachments = currentPlan ? Boolean(currentPlan.limits.allow_flow_attachments) : true;
+  const canBranching = currentPlan ? Boolean(currentPlan.limits.allow_flow_branching) : true;
+  const canOptions = currentPlan ? Boolean(currentPlan.limits.allow_flow_options) : true;
+  const canEmailCapture = currentPlan ? Boolean(currentPlan.limits.allow_flow_email_capture) : true;
+  const canFollowups = currentPlan ? Boolean(currentPlan.limits.allow_flow_followups) : true;
+
   const otherSteps = Array.from({ length: stepCount }, (_, i) => i + 1).filter(
     (n) => n !== index + 1
   );
@@ -182,12 +211,19 @@ function StepEditor({
         <input
           type="checkbox"
           checked={step.followup_enabled}
-          onChange={(event) => onChange({ followup_enabled: event.target.checked })}
+          onChange={(event) => {
+            if (!canFollowups && event.target.checked) {
+              openPlanModal();
+              return;
+            }
+            onChange({ followup_enabled: event.target.checked });
+          }}
           className="mt-0.5 h-4 w-4 rounded accent-[var(--primary)]"
         />
         <span>
-          <span className="block text-sm font-semibold" style={{ color: "var(--ink)" }}>
-            Send a follow-up if there&apos;s no reply
+          <span className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
+            <span>Send a follow-up if there&apos;s no reply</span>
+            {!canFollowups && <ProFeatureBadge />}
           </span>
           <span className="mt-0.5 block text-xs" style={{ color: "var(--muted)" }}>
             A background sweep checks every 15 minutes and nudges anyone who
@@ -291,21 +327,34 @@ function StepEditor({
             { value: "buttons", label: "Buttons" },
             { value: "attachment", label: "Attachment" },
           ] as const
-        ).map((option) => (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => selectContentType(option.value)}
-            className="rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
-            style={
-              contentType === option.value
-                ? { backgroundColor: "var(--primary)", color: "#fff" }
-                : { color: "var(--muted)" }
-            }
-          >
-            {option.label}
-          </button>
-        ))}
+        ).map((option) => {
+          const isLocked =
+            (option.value === "buttons" && !canButtons) ||
+            (option.value === "attachment" && !canAttachments);
+          const active = contentType === option.value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => {
+                if (isLocked && !active) {
+                  openPlanModal();
+                  return;
+                }
+                selectContentType(option.value);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+              style={
+                active
+                  ? { backgroundColor: "var(--primary)", color: "#fff" }
+                  : { color: "var(--muted)" }
+              }
+            >
+              <span>{option.label}</span>
+              {isLocked && <ProFeatureBadge />}
+            </button>
+          );
+        })}
       </div>
 
       {contentType === "attachment" && (
@@ -463,12 +512,24 @@ function StepEditor({
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
         {NEXT_MODES.map((mode) => {
           const active = nextMode === mode.value;
+          const isLocked =
+            (mode.value === "branch" && !canBranching) ||
+            (mode.value === "options" && !canOptions) ||
+            (mode.value === "email" && !canEmailCapture);
           return (
             <button
               key={mode.value}
               type="button"
-              onClick={() => selectNextMode(mode.value)}
-              className="flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors"
+              onClick={() => {
+                if (isLocked && !active) {
+                  openPlanModal();
+                  return;
+                }
+                selectNextMode(mode.value);
+              }}
+              className={`flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                isLocked && !active ? "opacity-75" : ""
+              }`}
               style={
                 active
                   ? { borderColor: "var(--primary)", backgroundColor: "var(--tint-faint)" }
@@ -476,10 +537,11 @@ function StepEditor({
               }
             >
               <span
-                className="text-sm font-semibold"
+                className="flex flex-wrap items-center gap-1.5 text-sm font-semibold"
                 style={{ color: active ? "var(--primary)" : "var(--ink)" }}
               >
-                {mode.label}
+                <span>{mode.label}</span>
+                {isLocked && <ProFeatureBadge />}
               </span>
               <span className="text-[11px] leading-tight" style={{ color: "var(--muted)" }}>
                 {mode.hint}

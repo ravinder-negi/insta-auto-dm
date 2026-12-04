@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ArrowLeftIcon, ChartIcon, CheckIcon, ClockIcon, MailIcon } from "@/components/icons";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -11,6 +12,12 @@ import { EMPTY_FLOW_ROLLUP, type FlowAnalyticsRollup } from "@/features/flows/li
 export default async function FlowAnalyticsPage(
   props: PageProps<"/dashboard/flows/[id]/analytics">
 ) {
+  const access = await checkPageFeatureAccess("allow_flows", {
+    featureName: "DM Flows",
+    description: "Build multi-step conversational DM sequences with follow-ups and lead capture.",
+  });
+  if (access.gate) return access.gate;
+
   const { id } = await props.params;
   const supabase = await createClient();
 

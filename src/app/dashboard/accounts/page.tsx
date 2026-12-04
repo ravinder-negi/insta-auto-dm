@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import type { InstagramAccount } from "@/types";
 import { currentTimestamp } from "@/lib/utils/format";
 import { AccountsHero } from "@/features/accounts/components/AccountsHero";
@@ -13,6 +14,12 @@ export default async function AccountsPage(
   const searchParams = await props.searchParams;
   const errorParam = searchParams.error;
   const connectError = Array.isArray(errorParam) ? errorParam[0] : errorParam;
+
+  const access = await checkPageFeatureAccess("allow_accounts", {
+    featureName: "Instagram accounts",
+    description: "Connect and manage Instagram business/creator accounts for DM automation.",
+  });
+  if (access.gate) return access.gate;
 
   const supabase = await createClient();
 

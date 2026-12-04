@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { checkPlanLimit } from "@/lib/billing/limits";
+import { checkPlanLimit, checkProductPlanFeatures } from "@/lib/billing/limits";
 import { isHttpUrl } from "@/lib/validation/fields";
 import { CURRENCIES } from "./currencies";
 import type { ProductFormInitialValues } from "@/features/products/components/ProductForm";
@@ -87,6 +87,11 @@ async function createProductCore(formData: FormData): Promise<ProductFormState> 
   const limitCheck = await checkPlanLimit(user.id, "products");
   if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
+  const featureCheck = await checkProductPlanFeatures(user.id, {
+    is_featured: parsed.fields.is_featured,
+  });
+  if (!featureCheck.allowed) return { error: featureCheck.error, code: featureCheck.code };
+
   const { data: last } = await supabase
     .from("products")
     .select("position")
@@ -128,6 +133,19 @@ async function updateProductCore(id: string, formData: FormData): Promise<Produc
   if (!parsed.ok) return { error: parsed.error };
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
+
+  const featureCheck = await checkProductPlanFeatures(user.id, {
+    is_featured: parsed.fields.is_featured,
+  });
+  if (!featureCheck.allowed) return { error: featureCheck.error, code: featureCheck.code };
+
   const { error } = await supabase
     .from("products")
     .update({
@@ -192,6 +210,19 @@ export async function toggleProductActive(id: string, isActive: boolean) {
 
 export async function toggleProductFeatured(id: string, isFeatured: boolean) {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not signed in.");
+
+  const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
+  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+
+  if (isFeatured) {
+    const featureCheck = await checkProductPlanFeatures(user.id, { is_featured: true });
+    if (!featureCheck.allowed) throw new Error(featureCheck.error);
+  }
+
   const { error } = await supabase
     .from("products")
     .update({ is_featured: isFeatured, updated_at: new Date().toISOString() })
@@ -235,12 +266,15 @@ export interface ProductFormData {
  *  server-rendered page, so it fetches on mount instead. */
 export async function getProductFormData(
   id?: string
-): Promise<ProductFormData | { error: string }> {
+): Promise<ProductFormData | { error: string; code?: string }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: Boolean(id) });
+  if (!limitCheck.allowed) return { error: limitCheck.error, code: limitCheck.code };
 
   if (!id) {
     return { userId: user.id };

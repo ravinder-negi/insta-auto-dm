@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import type { AutomationExecution, InstagramAccount } from "@/types";
 import { currentTimestamp } from "@/lib/utils/format";
 import { ArrowLeftIcon, ClockIcon } from "@/components/icons";
@@ -25,6 +26,12 @@ type ExecutionQueryRow = Pick<
 };
 
 export default async function ExecutionsPage() {
+  const access = await checkPageFeatureAccess("allow_rules", {
+    featureName: "AutoDMs",
+    description: "Trigger instant automated DMs from comments, story replies, shares, and DMs.",
+  });
+  if (access.gate) return access.gate;
+
   const supabase = await createClient();
 
   const [{ data, error }, { data: accountsData }] = await Promise.all([

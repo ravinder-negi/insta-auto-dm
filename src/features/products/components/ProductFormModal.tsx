@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { PlanLimitModalCard } from "@/components/billing/PlanLimitNotice";
 import { CloseIcon } from "@/components/icons";
 import {
   createProduct,
@@ -13,7 +14,7 @@ import { ProductForm } from "./ProductForm";
 
 type LoadState =
   | { status: "loading" }
-  | { status: "error"; message: string }
+  | { status: "error"; message: string; code?: string }
   | ({ status: "ready" } & ProductFormData);
 
 /** Mounted only while open (the caller gates it with `{open &&
@@ -38,7 +39,7 @@ export function ProductFormModal({
     getProductFormData(productId).then((result) => {
       if (cancelled) return;
       if ("error" in result) {
-        setData({ status: "error", message: result.error });
+        setData({ status: "error", message: result.error, code: result.code });
         return;
       }
       setData({ status: "ready", ...result });
@@ -91,12 +92,12 @@ export function ProductFormModal({
         {data.status === "loading" && <ProductFormSkeleton />}
 
         {data.status === "error" && (
-          <div
-            role="alert"
-            className="rounded-2xl border-[1.5px] border-[var(--danger-border)] bg-[var(--danger-tint-faint)] px-4 py-3 text-sm font-semibold text-[var(--danger-deep)]"
-          >
-            {data.message}
-          </div>
+          <PlanLimitModalCard
+            message={data.message}
+            code={data.code}
+            limitTitle="Product limit reached"
+            onClose={onClose}
+          />
         )}
 
         {data.status === "ready" && (

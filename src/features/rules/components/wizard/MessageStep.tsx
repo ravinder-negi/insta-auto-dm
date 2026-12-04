@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { SelectField, fieldClass } from "@/components/ui/controls";
 import { DmAttachmentUpload } from "@/components/ui/DmAttachmentUpload";
+import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
+import { useBilling } from "@/components/billing/BillingProvider";
 import {
   LinkInBioPicker,
   shouldReplaceButtonLabel,
@@ -62,6 +64,25 @@ export function MessageStep({
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [attachmentInfoOpen, setAttachmentInfoOpen] = useState(false);
   const dmRef = useRef<HTMLTextAreaElement>(null);
+  const { currentPlan, openPlanModal } = useBilling();
+  const canFollowGate = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_follow_gate)
+    : true;
+  const canEmailCapture = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_email_capture)
+    : true;
+  const canButtons = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_buttons)
+    : true;
+  const canCard = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_card)
+    : true;
+  const canAttachments = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_attachments)
+    : true;
+  const canFollowups = currentPlan
+    ? Boolean(currentPlan.limits.allow_rule_followups)
+    : true;
 
   function insertEmoji(emoji: string) {
     const textarea = dmRef.current;
@@ -287,7 +308,14 @@ export function MessageStep({
             title="Ask them to follow you first"
             note="Commenters who don't follow you yet get this message instead. The primary DM is sent once they follow."
             checked={values.require_follow}
-            onChange={(checked) => update("require_follow", checked)}
+            proBadge={!canFollowGate}
+            onChange={(checked) => {
+              if (!canFollowGate && checked) {
+                openPlanModal();
+                return;
+              }
+              update("require_follow", checked);
+            }}
           >
             <label
               htmlFor="rule_follow_prompt_message"
@@ -317,7 +345,14 @@ export function MessageStep({
             title="Ask for their email first"
             note="Commenters get this message and reply with their email. It's saved as a lead, then the primary DM goes out automatically."
             checked={values.collect_email}
-            onChange={(checked) => update("collect_email", checked)}
+            proBadge={!canEmailCapture}
+            onChange={(checked) => {
+              if (!canEmailCapture && checked) {
+                openPlanModal();
+                return;
+              }
+              update("collect_email", checked);
+            }}
           >
             <label
               htmlFor="rule_email_prompt_message"
@@ -359,13 +394,27 @@ export function MessageStep({
             active={format === "card"}
             title="Card"
             note="Image, heading, subtitle and buttons — like a product card."
-            onClick={() => selectFormat("card")}
+            proBadge={!canCard}
+            onClick={() => {
+              if (!canCard && format !== "card") {
+                openPlanModal();
+                return;
+              }
+              selectFormat("card");
+            }}
           />
           <SendModeOption
             active={format === "attachment"}
             title="Attachment"
             note="One image, video, audio clip or file, sent on its own."
-            onClick={() => selectFormat("attachment")}
+            proBadge={!canAttachments}
+            onClick={() => {
+              if (!canAttachments && format !== "attachment") {
+                openPlanModal();
+                return;
+              }
+              selectFormat("attachment");
+            }}
           />
         </div>
 
@@ -374,12 +423,17 @@ export function MessageStep({
             <input
               type="checkbox"
               checked={hasButtons}
-              onChange={(event) =>
-                selectContentType(event.target.checked ? "buttons" : "none")
-              }
+              onChange={(event) => {
+                if (!canButtons && event.target.checked) {
+                  openPlanModal();
+                  return;
+                }
+                selectContentType(event.target.checked ? "buttons" : "none");
+              }}
               className="h-4 w-4 accent-[var(--primary)]"
             />
-            Add link buttons under the message
+            <span>Add link buttons under the message</span>
+            {!canButtons && <ProFeatureBadge />}
           </label>
         )}
 
@@ -769,8 +823,9 @@ export function MessageStep({
       </div>
 
       <div className="border-t pt-6" style={{ borderColor: LINE }}>
-        <p className="text-sm font-semibold" style={{ color: INK }}>
+        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: INK }}>
           Send follow-up messages
+          {!canFollowups && <ProFeatureBadge />}
         </p>
         <p className="mt-1 text-xs" style={{ color: MUTED }}>
           Extra DMs sent after the primary one, each timed from when the
@@ -858,12 +913,16 @@ export function MessageStep({
           {values.followups.length < MAX_FOLLOWUPS && (
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                if (!canFollowups) {
+                  openPlanModal();
+                  return;
+                }
                 update("followups", [
                   ...values.followups,
                   { delay_value: "1", delay_unit: "hour", message: "" },
-                ])
-              }
+                ]);
+              }}
               className="inline-flex w-fit items-center gap-1.5 rounded-full border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-black/4"
               style={{ borderColor: LINE, color: INK }}
             >
@@ -885,28 +944,33 @@ function SendModeOption({
   active,
   title,
   note,
+  proBadge = false,
   onClick,
 }: {
   active: boolean;
   title: string;
   note: string;
+  proBadge?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex flex-col items-start gap-1 rounded-2xl border p-3.5 text-left transition-colors hover:bg-black/4"
+      className={`flex flex-col items-start gap-1 rounded-2xl border p-3.5 text-left transition-colors hover:bg-black/4 ${
+        proBadge && !active ? "opacity-80" : ""
+      }`}
       style={active ? { borderColor: "var(--primary)", backgroundColor: "var(--tint-faint)" } : { borderColor: "var(--line)", backgroundColor: "#fff" }}
     >
-      <span className="flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
+      <span className="flex w-full flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
         <span
           className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2"
           style={active ? { borderColor: "var(--primary)", backgroundColor: "var(--primary)" } : { borderColor: "#C9C3D6" }}
         >
           {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
         </span>
-        {title}
+        <span>{title}</span>
+        {proBadge && <ProFeatureBadge />}
       </span>
       <span className="text-xs" style={{ color: "var(--muted)" }}>
         {note}
@@ -974,6 +1038,7 @@ function PreDmCard({
   title,
   note,
   checked,
+  proBadge = false,
   onChange,
   children,
 }: {
@@ -981,6 +1046,7 @@ function PreDmCard({
   title: string;
   note: string;
   checked: boolean;
+  proBadge?: boolean;
   onChange: (checked: boolean) => void;
   children: React.ReactNode;
 }) {
@@ -990,11 +1056,12 @@ function PreDmCard({
       style={checked ? { borderColor: "var(--secondary-border)", backgroundColor: "var(--secondary-faint-bg)" } : { borderColor: "var(--line)", backgroundColor: "#fff" }}
     >
       <div className="flex items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
+        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white shadow-sm" style={{ color: "var(--primary)" }}>
             {icon}
           </span>
-          {title}
+          <span>{title}</span>
+          {proBadge && <ProFeatureBadge />}
         </p>
         <label className="relative inline-flex shrink-0 cursor-pointer items-center">
           <input

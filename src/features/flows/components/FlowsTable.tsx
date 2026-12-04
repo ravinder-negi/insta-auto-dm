@@ -23,6 +23,7 @@ import {
   SearchIcon,
   TrashIcon,
 } from "@/components/icons";
+import { useBilling } from "@/components/billing/BillingProvider";
 import { useToast } from "@/components/ui/Toast";
 import { deleteFlow, deleteFlows, toggleFlowActive } from "@/features/flows/actions";
 import type { KeywordMatch } from "@/types";
@@ -172,12 +173,14 @@ function SelectBox({
 
 function FlowActions({
   flow,
+  showLeads,
   onToggle,
   onPreview,
   onEdit,
   onDelete,
 }: {
   flow: FlowTableRow;
+  showLeads: boolean;
   onToggle: () => void;
   onPreview: () => void;
   onEdit: () => void;
@@ -191,15 +194,17 @@ function FlowActions({
       <button type="button" title="Edit flow" aria-label={`Edit ${flow.name}`} onClick={onEdit} className={iconButtonClass} style={iconButtonStyle}>
         <PencilIcon className="h-4 w-4" />
       </button>
-      <Link
-        href={`/dashboard/flows/${flow.id}/leads`}
-        title="View collected emails"
-        aria-label={`View emails collected by ${flow.name}`}
-        className={iconButtonClass}
-        style={iconButtonStyle}
-      >
-        <MailIcon className="h-4 w-4" />
-      </Link>
+      {showLeads && (
+        <Link
+          href={`/dashboard/flows/${flow.id}/leads`}
+          title="View collected emails"
+          aria-label={`View emails collected by ${flow.name}`}
+          className={iconButtonClass}
+          style={iconButtonStyle}
+        >
+          <MailIcon className="h-4 w-4" />
+        </Link>
+      )}
       <ConfirmAction
         action={async () => onDelete()}
         title="Delete this flow?"
@@ -236,6 +241,10 @@ export function FlowsTable({
   const [view, setView] = useState<ViewMode>(initialView);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const toast = useToast();
+  const { currentPlan } = useBilling();
+  const canCaptureEmail = currentPlan
+    ? Boolean(currentPlan.limits.allow_flow_email_capture)
+    : true;
   const router = useRouter();
 
 
@@ -469,6 +478,7 @@ export function FlowsTable({
                 <div className="flex items-center gap-2 border-t pt-4" style={{ borderColor: "var(--line)" }}>
                   <FlowActions
                     flow={flow}
+                    showLeads={canCaptureEmail}
                     onToggle={() => handleToggle(flow.id, flow.name, !flow.is_active)}
                     onPreview={() => setPreviewFlowId(flow.id)}
                     onEdit={() => setEditFlowId(flow.id)}
@@ -511,6 +521,7 @@ export function FlowsTable({
                 <StatusPill status={fStatus} />
                 <FlowActions
                   flow={flow}
+                  showLeads={canCaptureEmail}
                   onToggle={() => handleToggle(flow.id, flow.name, !flow.is_active)}
                   onPreview={() => setPreviewFlowId(flow.id)}
                   onEdit={() => setEditFlowId(flow.id)}

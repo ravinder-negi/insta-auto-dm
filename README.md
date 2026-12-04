@@ -69,3 +69,4 @@ Two rules keep this stable:
 - Supabase access on the server goes through `@/lib/supabase/server`; client components use `@/lib/supabase/client`.
 - Brand colors are admin-configurable at `/dashboard/admin/appearance` and applied as CSS variables in `src/app/layout.tsx` (see `src/lib/utils/color.ts`).
 - The Instagram webhook is a Deno edge function and is intentionally outside the TypeScript project.
+- Admin plans, feature flags, and subscription enforcement follow [docs/admin-plans-architecture.md](docs/admin-plans-architecture.md).

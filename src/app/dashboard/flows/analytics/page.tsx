@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ArrowLeftIcon } from "@/components/icons";
 import { currentTimestamp } from "@/lib/utils/format";
 import {
@@ -20,6 +21,12 @@ type FlowQueryRow = {
 };
 
 export default async function FlowsAnalyticsPage() {
+  const access = await checkPageFeatureAccess("allow_flows", {
+    featureName: "DM Flows",
+    description: "Build multi-step conversational DM sequences with follow-ups and lead capture.",
+  });
+  if (access.gate) return access.gate;
+
   const supabase = await createClient();
 
   const [{ data: flows }, { data: accountsData }, { data: rollupData, error: rollupError }] =
