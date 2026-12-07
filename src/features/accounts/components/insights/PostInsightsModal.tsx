@@ -442,6 +442,7 @@ export function PostInsightsModal({
                 </div>
                 {error.kind === "expired" || error.kind === "missing_permission" ? (
                   <ConnectAccountButton
+                    reconnect
                     className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold text-white"
                     style={{ backgroundColor: "var(--danger-strong)" }}
                   >

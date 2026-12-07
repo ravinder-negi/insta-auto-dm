@@ -18,7 +18,7 @@ import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
 import { useBilling } from "@/components/billing/BillingProvider";
 import type { DmAttachmentKind } from "@/lib/storage/uploadRules";
 import type { FlowStepInput } from "@/features/flows/actions";
-import type { LinkInBioOptions } from "@/types";
+import type { LinkInBioOptions, PlanLimits } from "@/types";
 import {
   ATTACHMENT_SIZE_LIMITS,
   ATTACHMENT_TYPES,
@@ -43,6 +43,8 @@ export function StepsStep({
   const { currentPlan, openPlanModal } = useBilling();
   const maxSteps = currentPlan ? currentPlan.limits.max_flow_steps : null;
   const atStepLimit = maxSteps !== null && steps.length >= maxSteps;
+  const exampleFlow = buildExampleFlow(currentPlan?.limits);
+  const usesStarterExample = exampleFlow.length < FULL_EXAMPLE_FLOW.length;
 
   function updateStep(index: number, patch: Partial<FlowStepInput>) {
     onChange(steps.map((step, i) => (i === index ? { ...step, ...patch } : step)));
@@ -65,7 +67,11 @@ export function StepsStep({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="flex items-center gap-1.5 text-xs" style={{ color: "var(--muted)" }}>
           Define the sequence of DMs this flow sends, one at a time.
-          <FlowHelpPopover onUseExample={() => onChange(EXAMPLE_FLOW)} />
+          <FlowHelpPopover
+            onUseExample={() => onChange(exampleFlow)}
+            usesStarterExample={usesStarterExample}
+            exampleStepCount={exampleFlow.length}
+          />
         </p>
         <div className="flex items-center gap-2.5">
           {maxSteps !== null && (
@@ -699,7 +705,7 @@ const NEXT_MODES: { value: NextMode; label: string; hint: string }[] = [
 
 /** The guide-or-demo flow shown in the help diagram, ready to drop into the
  *  builder. Options target 1-based step numbers, matching IntentTarget. */
-const EXAMPLE_FLOW: FlowStepInput[] = [
+const FULL_EXAMPLE_FLOW: FlowStepInput[] = [
   {
     ...emptyStep(),
     message_text:
@@ -724,10 +730,71 @@ const EXAMPLE_FLOW: FlowStepInput[] = [
   },
 ];
 
+/** Builds an example flow that fits the user's current plan limits so clicking
+ *  "Use this example" always produces a saveable flow. */
+function buildExampleFlow(limits?: PlanLimits | null): FlowStepInput[] {
+  if (!limits) return FULL_EXAMPLE_FLOW;
+
+  const canMultiStep = limits.max_flow_steps === null || limits.max_flow_steps >= 2;
+  const canThreeSteps = limits.max_flow_steps === null || limits.max_flow_steps >= 3;
+  const canButtons = Boolean(limits.allow_flow_buttons);
+  const canOptions = Boolean(limits.allow_flow_options);
+  const canBranching = Boolean(limits.allow_flow_branching);
+  const canEmailCapture = Boolean(limits.allow_flow_email_capture);
+
+  if (canThreeSteps && canOptions && canEmailCapture && canButtons) {
+    return FULL_EXAMPLE_FLOW;
+  }
+
+  const guideStep: FlowStepInput = canButtons
+    ? {
+        ...emptyStep(),
+        message_text: "Awesome — here's the free guide. Grab it below 👇",
+        button_card_title: "Tap the button below 👇",
+        buttons: [{ label: "Download guide", url: "https://your-link.com/guide" }],
+      }
+    : {
+        ...emptyStep(),
+        message_text:
+          "Awesome — here's the free guide: https://your-link.com/guide",
+      };
+
+  if (!canMultiStep || (!canOptions && !canBranching)) {
+    return [guideStep];
+  }
+
+  return [
+    canOptions
+      ? {
+          ...emptyStep(),
+          message_text:
+            "Hey! 👋 Thanks for commenting. Want me to send you the free guide?",
+          expects_reply: true,
+          options: [{ label: "Yes, send guide", target_step_order: 2 }],
+        }
+      : {
+          ...emptyStep(),
+          message_text:
+            "Hey! 👋 Thanks for commenting. Reply YES and I'll send you the free guide!",
+          expects_reply: true,
+          intent_map: { yes: 2 },
+        },
+    guideStep,
+  ];
+}
+
 /** Info icon by the intro line; on click it opens a modal with a visual
  *  branching-flow diagram, so a first-time builder sees the shape, not just a
  *  wall of text. */
-function FlowHelpPopover({ onUseExample }: { onUseExample: () => void }) {
+function FlowHelpPopover({
+  onUseExample,
+  usesStarterExample,
+  exampleStepCount,
+}: {
+  onUseExample: () => void;
+  usesStarterExample: boolean;
+  exampleStepCount: number;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -746,6 +813,8 @@ function FlowHelpPopover({ onUseExample }: { onUseExample: () => void }) {
       {open && (
         <FlowHelpModal
           onClose={() => setOpen(false)}
+          usesStarterExample={usesStarterExample}
+          exampleStepCount={exampleStepCount}
           onUseExample={() => {
             onUseExample();
             setOpen(false);
@@ -761,9 +830,13 @@ const CONNECTOR = "#CFC6F5";
 function FlowHelpModal({
   onClose,
   onUseExample,
+  usesStarterExample,
+  exampleStepCount,
 }: {
   onClose: () => void;
   onUseExample: () => void;
+  usesStarterExample: boolean;
+  exampleStepCount: number;
 }) {
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -863,7 +936,9 @@ function FlowHelpModal({
           </button>
         </div>
         <p className="mt-2 text-center text-[11px]" style={{ color: "var(--muted-soft)" }}>
-          Replaces your current steps — edit the text and link after.
+          {usesStarterExample
+            ? `Inserts a ${exampleStepCount}-step starter flow matching your current plan limits.`
+            : "Replaces your current steps — edit the text and link after."}
         </p>
       </div>
     </div>,

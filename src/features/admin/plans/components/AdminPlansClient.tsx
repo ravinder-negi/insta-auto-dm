@@ -211,6 +211,7 @@ export function AdminPlansClient({
               subRows: 0,
             };
             const busy = busyPlanId === plan.id;
+            const isDefaultFree = plan.slug === "free";
 
             return (
               <div
@@ -327,21 +328,23 @@ export function AdminPlansClient({
                     Edit
                   </Link>
                   {plan.is_active ? (
-                    <ConfirmAction
-                      title={`Archive ${plan.name}?`}
-                      description="It will be hidden from new signups, while existing subscribers keep their plan."
-                      confirmLabel="Archive"
-                      action={() => handleToggleActive(plan)}
-                      trigger={
-                        <button
-                          type="button"
-                          disabled={busy}
-                          className="inline-flex min-h-9 items-center rounded-full border border-[var(--line)] bg-white px-3.5 text-xs font-bold hover:border-[var(--ink)]"
-                        >
-                          Archive
-                        </button>
-                      }
-                    />
+                    !isDefaultFree && (
+                      <ConfirmAction
+                        title={`Archive ${plan.name}?`}
+                        description="It will be hidden from new signups, while existing subscribers keep their plan."
+                        confirmLabel="Archive"
+                        action={() => handleToggleActive(plan)}
+                        trigger={
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="inline-flex min-h-9 items-center rounded-full border border-[var(--line)] bg-white px-3.5 text-xs font-bold hover:border-[var(--ink)]"
+                          >
+                            Archive
+                          </button>
+                        }
+                      />
+                    )
                   ) : (
                     <button
                       type="button"
@@ -352,7 +355,7 @@ export function AdminPlansClient({
                       Activate
                     </button>
                   )}
-                  {usage.subRows === 0 && (
+                  {usage.subRows === 0 && !isDefaultFree && (
                     <ConfirmAction
                       title={`Delete ${plan.name}?`}
                       description="This will permanently delete this plan. This cannot be undone."
@@ -479,6 +482,12 @@ export function AdminPlansClient({
                   const currentPlanId = sub?.plan_id ?? defaultFreePlan?.id ?? "";
                   const currentCycle: BillingCycle = sub?.billing_cycle ?? "monthly";
                   const currentStatus: SubscriptionStatus = sub?.status ?? "active";
+                  const isEntitled = currentStatus === "active" || currentStatus === "trialing";
+                  const assignedPlanName = planById.get(currentPlanId)?.name ?? "Free";
+                  const effectiveFreeName = defaultFreePlan?.name ?? "Free";
+                  const showEffectiveFallback = Boolean(
+                    sub && !isEntitled && currentPlanId !== defaultFreePlan?.id
+                  );
                   const isSaving = savingUserId === user.id;
 
                   return (
@@ -487,8 +496,18 @@ export function AdminPlansClient({
                         <p className="m-0 font-semibold">{user.display_name || "Creator"}</p>
                         <p className="m-0 text-xs text-[var(--muted)]">{user.email}</p>
                       </td>
-                      <td className="py-3 pr-4 font-semibold">
-                        {planById.get(currentPlanId)?.name ?? "Free"}
+                      <td className="py-3 pr-4">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold">{assignedPlanName}</span>
+                          {showEffectiveFallback && (
+                            <span
+                              title="Subscription is not active or trialing, so this user currently receives Free limits."
+                              className="rounded-full bg-[var(--neutral-tint)] px-2 py-0.5 text-[10px] font-bold text-[var(--neutral-text)]"
+                            >
+                              Effective: {effectiveFreeName}
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 pr-4">
                         <select

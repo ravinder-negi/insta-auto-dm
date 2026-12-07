@@ -482,6 +482,7 @@ export function AccountsList({
                       </p>
                     </div>
                     <ConnectAccountButton
+                      reconnect
                       className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold text-white"
                       style={{ backgroundColor: "var(--danger-strong)" }}
                     >

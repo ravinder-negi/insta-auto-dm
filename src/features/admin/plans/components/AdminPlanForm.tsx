@@ -1001,6 +1001,7 @@ export function AdminPlanForm({
   nextSortOrder: number;
 }) {
   const isEdit = Boolean(plan);
+  const isDefaultFree = plan?.slug === "free";
   const router = useRouter();
   const toast = useToast();
 
@@ -1371,16 +1372,20 @@ export function AdminPlanForm({
                 <input
                   type="text"
                   required
+                  disabled={isDefaultFree}
                   value={slug}
                   onChange={(e) => {
+                    if (isDefaultFree) return;
                     setSlugTouched(true);
                     setSlug(e.target.value);
                   }}
                   placeholder="e.g. pro"
-                  className={`${inputClass} font-mono`}
+                  className={`${inputClass} font-mono disabled:cursor-not-allowed disabled:bg-[var(--bg)] disabled:text-[var(--muted)]`}
                 />
                 <span className="text-[11px] font-normal text-[var(--muted)]">
-                  Unique lowercase ID (auto-filled from name).
+                  {isDefaultFree
+                    ? "Locked: non-subscribed users automatically fall back to the free slug."
+                    : "Unique lowercase ID (auto-filled from name)."}
                 </span>
               </label>
             </div>
@@ -1469,18 +1474,28 @@ export function AdminPlanForm({
             </div>
 
             <div className="grid grid-cols-1 gap-3 border-t border-[var(--line)] pt-4 sm:grid-cols-2">
-              <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3">
+              <label
+                className={`flex items-center justify-between gap-3 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-4 py-3 ${
+                  isDefaultFree && isActive ? "cursor-not-allowed opacity-75" : "cursor-pointer"
+                }`}
+              >
                 <div>
                   <span className="block text-sm font-bold">Active (visible to users)</span>
                   <span className="block text-xs text-[var(--muted)]">
-                    Turn off to hide this plan from the upgrade modal.
+                    {isDefaultFree
+                      ? "Required: the default Free plan must stay active."
+                      : "Turn off to hide this plan from the upgrade modal."}
                   </span>
                 </div>
                 <input
                   type="checkbox"
+                  disabled={isDefaultFree && isActive}
                   checked={isActive}
-                  onChange={(e) => setIsActive(e.target.checked)}
-                  className="h-4 w-4 shrink-0 rounded accent-[var(--primary)]"
+                  onChange={(e) => {
+                    if (isDefaultFree && !e.target.checked) return;
+                    setIsActive(e.target.checked);
+                  }}
+                  className="h-4 w-4 shrink-0 rounded accent-[var(--primary)] disabled:cursor-not-allowed"
                 />
               </label>
 

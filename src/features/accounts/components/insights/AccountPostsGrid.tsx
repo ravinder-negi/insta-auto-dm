@@ -264,6 +264,7 @@ export function AccountPostsGrid({
           </div>
           {error.kind === "expired" || error.kind === "missing_permission" ? (
             <ConnectAccountButton
+              reconnect
               className="inline-flex min-h-[40px] items-center justify-center gap-2 rounded-full px-5 text-xs font-bold text-white"
               style={{ backgroundColor: "var(--danger-strong)" }}
             >

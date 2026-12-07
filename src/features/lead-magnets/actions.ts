@@ -183,6 +183,9 @@ export async function reorderLeadMagnets(orderedIds: string[]) {
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not signed in.");
 
+  const limitCheck = await checkPlanLimit(user.id, "lead_magnets", { featureOnly: true });
+  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+
   const updates = await Promise.all(
     orderedIds.map((id, index) =>
       supabase

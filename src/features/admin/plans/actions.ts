@@ -99,6 +99,24 @@ export async function updatePlan(planId: string, input: PlanFormInput): Promise<
   if (validationError) return { ok: false, error: validationError };
 
   const admin = createAdminClient();
+  const { data: existingPlan, error: existingError } = await admin
+    .from("plans")
+    .select("slug")
+    .eq("id", planId)
+    .maybeSingle();
+
+  if (existingError) return { ok: false, error: existingError.message };
+  if (!existingPlan) return { ok: false, error: "Plan not found." };
+
+  if (existingPlan.slug === "free") {
+    if (input.slug.trim().toLowerCase() !== "free") {
+      return { ok: false, error: "The default Free plan slug cannot be changed." };
+    }
+    if (!input.is_active) {
+      return { ok: false, error: "The default Free plan cannot be archived." };
+    }
+  }
+
   if (input.is_popular) {
     const { error: clearError } = await admin
       .from("plans")
@@ -128,6 +146,19 @@ export async function togglePlanStatus(planId: string, isActive: boolean): Promi
   await requireAdminUser();
   const admin = createAdminClient();
 
+  if (!isActive) {
+    const { data: existingPlan, error: existingError } = await admin
+      .from("plans")
+      .select("slug")
+      .eq("id", planId)
+      .maybeSingle();
+
+    if (existingError) return { ok: false, error: existingError.message };
+    if (existingPlan?.slug === "free") {
+      return { ok: false, error: "The default Free plan cannot be archived." };
+    }
+  }
+
   const { error } = await admin
     .from("plans")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
@@ -142,6 +173,17 @@ export async function togglePlanStatus(planId: string, isActive: boolean): Promi
 export async function deletePlan(planId: string): Promise<ActionResult> {
   await requireAdminUser();
   const admin = createAdminClient();
+
+  const { data: existingPlan, error: existingError } = await admin
+    .from("plans")
+    .select("slug")
+    .eq("id", planId)
+    .maybeSingle();
+
+  if (existingError) return { ok: false, error: existingError.message };
+  if (existingPlan?.slug === "free") {
+    return { ok: false, error: "The default Free plan cannot be deleted." };
+  }
 
   const { count, error: countError } = await admin
     .from("subscriptions")

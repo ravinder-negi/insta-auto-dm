@@ -20,7 +20,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login", request.url));
   }
 
-  const limitCheck = await checkPlanLimit(user.id, "accounts");
+  const isReconnect = request.nextUrl.searchParams.get("reconnect") === "1";
+  const limitCheck = await checkPlanLimit(user.id, "accounts", {
+    featureOnly: isReconnect,
+  });
   if (!limitCheck.allowed) {
     const accountsUrl = new URL("/dashboard/accounts", request.url);
     accountsUrl.searchParams.set("error", limitCheck.error);

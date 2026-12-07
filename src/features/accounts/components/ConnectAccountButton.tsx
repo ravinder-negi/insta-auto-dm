@@ -14,10 +14,12 @@ import {
 export function ConnectAccountButton({
   className,
   style,
+  reconnect = false,
   children,
 }: {
   className: string;
   style?: CSSProperties;
+  reconnect?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -117,9 +119,8 @@ export function ConnectAccountButton({
               <div className="flex flex-wrap gap-2.5">
                 {/* A full page load on purpose: this route redirects off-site to
                     Meta's login screen, which client-side <Link> can't follow. */}
-                {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
                 <a
-                  href="/api/instagram/connect"
+                  href={reconnect ? "/api/instagram/connect?reconnect=1" : "/api/instagram/connect"}
                   className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-full px-6 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.02]"
                   style={{ backgroundColor: "var(--primary)", boxShadow: "0 16px 30px -12px color-mix(in srgb, var(--primary) 60%, transparent)" }}
                 >

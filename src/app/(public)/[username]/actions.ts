@@ -2,6 +2,8 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getUserBillingContext } from "@/lib/billing/plans";
+import { DEFAULT_PLAN_LIMITS } from "@/lib/plans/limits";
 import { leadMagnetDownloadUrl } from "@/lib/storage/leadMagnetFiles";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -70,6 +72,14 @@ export async function submitLeadMagnetEmail(
     .maybeSingle();
 
   if (magnetError || !magnet) {
+    return { error: "This download is no longer available." };
+  }
+
+  const billing = await getUserBillingContext(magnet.profile_id, createAdminClient()).catch(
+    () => null
+  );
+  const limits = billing?.currentPlan.limits ?? DEFAULT_PLAN_LIMITS;
+  if (!limits.allow_lead_magnets) {
     return { error: "This download is no longer available." };
   }
 

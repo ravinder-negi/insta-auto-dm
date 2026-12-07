@@ -57,23 +57,31 @@ export async function getMonthlyDmUsage(userId: string): Promise<number> {
   const admin = createAdminClient();
   const monthStart = startOfCurrentUtcMonthIso();
 
-  const [{ count: execCount }, { count: schedCount }] = await Promise.all([
-    admin
-      .from("automation_executions")
-      .select("id", { count: "exact", head: true })
-      .in("instagram_account_id", accountIds)
-      .in("status", ["sent", "follow_prompt_sent", "email_prompt_sent"])
-      .gte("created_at", monthStart),
-    admin
-      .from("scheduled_dms")
-      .select("id", { count: "exact", head: true })
-      .in("instagram_account_id", accountIds)
-      .is("automation_execution_id", null)
-      .eq("status", "sent")
-      .gte("sent_at", monthStart),
-  ]);
+  const [{ count: execCount }, { count: sentSchedCount }, { count: queuedSchedCount }] =
+    await Promise.all([
+      admin
+        .from("automation_executions")
+        .select("id", { count: "exact", head: true })
+        .in("instagram_account_id", accountIds)
+        .in("status", ["sent", "follow_prompt_sent", "email_prompt_sent"])
+        .gte("created_at", monthStart),
+      admin
+        .from("scheduled_dms")
+        .select("id", { count: "exact", head: true })
+        .in("instagram_account_id", accountIds)
+        .is("automation_execution_id", null)
+        .eq("status", "sent")
+        .gte("sent_at", monthStart),
+      admin
+        .from("scheduled_dms")
+        .select("id", { count: "exact", head: true })
+        .in("instagram_account_id", accountIds)
+        .is("automation_execution_id", null)
+        .in("status", ["pending", "sending"])
+        .gte("created_at", monthStart),
+    ]);
 
-  return (execCount ?? 0) + (schedCount ?? 0);
+  return (execCount ?? 0) + (sentSchedCount ?? 0) + (queuedSchedCount ?? 0);
 }
 
 /** Checks whether the user's current plan allows creating or using `resource`. */

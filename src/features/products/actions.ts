@@ -198,6 +198,14 @@ export async function deleteProducts(ids: string[]) {
 
 export async function toggleProductActive(id: string, isActive: boolean) {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not signed in.");
+
+  const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
+  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+
   const { error } = await supabase
     .from("products")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
@@ -240,6 +248,9 @@ export async function reorderProducts(orderedIds: string[]) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw new Error("Not signed in.");
+
+  const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
+  if (!limitCheck.allowed) throw new Error(limitCheck.error);
 
   const updates = await Promise.all(
     orderedIds.map((id, index) =>
