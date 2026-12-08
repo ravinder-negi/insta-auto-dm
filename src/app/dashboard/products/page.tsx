@@ -33,20 +33,35 @@ export default async function ProductsPage() {
     );
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("username")
-    .eq("id", user.id)
-    .single<Pick<Profile, "username">>();
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
-  const { data } = await supabase
-    .from("products")
-    .select("*")
-    .eq("profile_id", user.id)
-    .order("position", { ascending: true })
-    .returns<Product[]>();
+  const [{ data: profile }, { data }, { data: weeklyClicks }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("username")
+      .eq("id", user.id)
+      .single<Pick<Profile, "username">>(),
+    supabase
+      .from("products")
+      .select("*")
+      .eq("profile_id", user.id)
+      .order("position", { ascending: true })
+      .returns<Product[]>(),
+    supabase
+      .from("link_clicks")
+      .select("target_id")
+      .eq("profile_id", user.id)
+      .eq("target_type", "product")
+      .gte("created_at", weekAgo)
+      .returns<Array<{ target_id: string | null }>>(),
+  ]);
 
   const products = data ?? [];
+  const weeklyClicksByProduct: Record<string, number> = {};
+  for (const row of weeklyClicks ?? []) {
+    if (!row.target_id) continue;
+    weeklyClicksByProduct[row.target_id] = (weeklyClicksByProduct[row.target_id] ?? 0) + 1;
+  }
 
   const requestHeaders = await headers();
   const host = requestHeaders.get("host");
@@ -127,7 +142,11 @@ export default async function ProductsPage() {
           </div>
         </div>
 
-        <ProductsList products={products} initialView={initialView} />
+        <ProductsList
+          products={products}
+          initialView={initialView}
+          weeklyClicks={weeklyClicksByProduct}
+        />
       </div>
     </div>
   );

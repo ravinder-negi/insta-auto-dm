@@ -325,11 +325,15 @@ export interface Product {
   name: string;
   description: string | null;
   image_url: string | null;
+  image_urls: string[];
   product_url: string | null;
+  cta_label: string | null;
   price: number | null;
+  compare_at_price: number | null;
   currency: string;
   is_featured: boolean;
   is_active: boolean;
+  is_sold_out: boolean;
   position: number;
   created_at: string;
   updated_at: string;

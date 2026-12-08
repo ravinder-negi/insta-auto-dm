@@ -73,7 +73,7 @@ export function ProductFormModal({
         role="dialog"
         aria-modal="true"
         aria-label={isEdit ? "Edit product" : "Add product"}
-        className="relative my-auto flex w-full max-w-[520px] flex-col gap-4.5 rounded-[32px] bg-white p-8 shadow-[0_50px_100px_-30px_rgba(0,0,0,.6)]"
+        className="relative my-auto flex w-full max-w-[640px] flex-col gap-4.5 rounded-[32px] bg-white p-8 shadow-[0_50px_100px_-30px_rgba(0,0,0,.6)]"
       >
         <div className="flex items-center justify-between gap-3">
           <h3 className="m-0 text-[28px] font-extrabold tracking-[-0.03em]">

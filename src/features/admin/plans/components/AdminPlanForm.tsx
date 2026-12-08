@@ -1015,7 +1015,7 @@ export function AdminPlanForm({
   const [yearlyPrice, setYearlyPrice] = useState(
     plan ? String(plan.yearly_price_cents / 100) : "0"
   );
-  const [currency, setCurrency] = useState(plan?.currency ?? "USD");
+  const [currency, setCurrency] = useState(plan?.currency ?? "INR");
   const [sortOrder, setSortOrder] = useState(
     plan ? String(plan.sort_order) : String(nextSortOrder)
   );
@@ -1409,8 +1409,8 @@ export function AdminPlanForm({
                   onChange={(e) => setCurrency(e.target.value)}
                   className={inputClass}
                 >
-                  <option value="USD">USD ($)</option>
                   <option value="INR">INR (₹)</option>
+                  <option value="USD">USD ($)</option>
                 </select>
               </label>
 

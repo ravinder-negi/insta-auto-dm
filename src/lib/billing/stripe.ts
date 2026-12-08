@@ -149,7 +149,7 @@ export async function createStripeCheckoutSession({
     ? { price: configuredPriceId.trim(), quantity: 1 }
     : {
         price_data: {
-          currency: (plan.currency || "USD").toLowerCase(),
+          currency: (plan.currency || "INR").toLowerCase(),
           unit_amount:
             billingCycle === "yearly"
               ? Math.round(plan.yearly_price_cents * 12)

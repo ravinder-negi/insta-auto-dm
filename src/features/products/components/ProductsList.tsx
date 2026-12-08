@@ -32,7 +32,9 @@ import {
   reorderProducts,
   toggleProductActive,
   toggleProductFeatured,
+  toggleProductSoldOut,
 } from "@/features/products/actions";
+import { formatProductPrice, getDiscountPercent } from "@/features/products/pricing";
 import { displayFont, linkInBioGradientFor } from "@/lib/linkInBioTheme";
 import { NewProductButton } from "./NewProductButton";
 import { ProductFormModal } from "./ProductFormModal";
@@ -44,22 +46,23 @@ function errorMessage(err: unknown, fallback: string) {
   return err instanceof Error ? err.message : fallback;
 }
 
-function formatPrice(price: number | null, currency: string) {
-  if (price === null) return null;
-  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(price);
-}
-
 type ViewMode = "grid" | "list";
 type StatusFilter = "all" | "active" | "hidden";
 
 const VIEW_STORAGE_KEY = VIEW_PREFERENCE_KEYS.products;
 
+function formatWeeklyClicks(count: number) {
+  return `${count} ${count === 1 ? "click" : "clicks"} this week`;
+}
+
 export function ProductsList({
   products,
   initialView = "grid",
+  weeklyClicks = {},
 }: {
   products: Product[];
   initialView?: ViewMode;
+  weeklyClicks?: Record<string, number>;
 }) {
   const toast = useToast();
   const router = useRouter();
@@ -116,6 +119,15 @@ export function ProductsList({
     try {
       await toggleProductActive(id, nextActive);
       toast.success(`"${name}" ${nextActive ? "shown" : "hidden"} on your profile.`);
+    } catch (err) {
+      toast.error(errorMessage(err, "Failed to update product."));
+    }
+  }
+
+  async function handleToggleSoldOut(id: string, name: string, nextSoldOut: boolean) {
+    try {
+      await toggleProductSoldOut(id, nextSoldOut);
+      toast.success(`"${name}" marked as ${nextSoldOut ? "sold out" : "in stock"}.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to update product."));
     }
@@ -308,6 +320,7 @@ export function ProductsList({
             <ProductCard
               key={product.id}
               product={product}
+              weeklyClickCount={weeklyClicks[product.id] ?? 0}
               selected={selected.has(product.id)}
               onToggleSelected={() => toggleSelected(product.id)}
               confirmingDelete={deletingId === product.id}
@@ -316,6 +329,7 @@ export function ProductsList({
               onConfirmDelete={() => handleDelete(product.id, product.name)}
               onEdit={() => setEditProductId(product.id)}
               onToggleActive={() => handleToggleActive(product.id, product.name, !product.is_active)}
+              onToggleSoldOut={() => handleToggleSoldOut(product.id, product.name, !product.is_sold_out)}
               allowFeatured={allowFeatured}
               onToggleFeatured={() =>
                 handleToggleFeatured(product.id, product.name, !product.is_featured)
@@ -333,6 +347,7 @@ export function ProductsList({
             <ProductRow
               key={product.id}
               product={product}
+              weeklyClickCount={weeklyClicks[product.id] ?? 0}
               selected={selected.has(product.id)}
               onToggleSelected={() => toggleSelected(product.id)}
               draggable={!search && statusFilter === "all"}
@@ -347,6 +362,7 @@ export function ProductsList({
               onConfirmDelete={() => handleDelete(product.id, product.name)}
               onEdit={() => setEditProductId(product.id)}
               onToggleActive={() => handleToggleActive(product.id, product.name, !product.is_active)}
+              onToggleSoldOut={() => handleToggleSoldOut(product.id, product.name, !product.is_sold_out)}
               allowFeatured={allowFeatured}
               onToggleFeatured={() =>
                 handleToggleFeatured(product.id, product.name, !product.is_featured)
@@ -433,6 +449,7 @@ function FeaturedBadge({ className = "" }: { className?: string }) {
 
 function ProductCard({
   product,
+  weeklyClickCount,
   selected,
   onToggleSelected,
   confirmingDelete,
@@ -441,12 +458,14 @@ function ProductCard({
   onConfirmDelete,
   onEdit,
   onToggleActive,
+  onToggleSoldOut,
   allowFeatured,
   onToggleFeatured,
   onMoveUp,
   onMoveDown,
 }: {
   product: Product;
+  weeklyClickCount: number;
   selected: boolean;
   onToggleSelected: () => void;
   confirmingDelete: boolean;
@@ -455,30 +474,52 @@ function ProductCard({
   onConfirmDelete: () => void;
   onEdit: () => void;
   onToggleActive: () => void;
+  onToggleSoldOut: () => void;
   allowFeatured: boolean;
   onToggleFeatured: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
 }) {
-  const priceLabel = formatPrice(product.price, product.currency);
+  const priceLabel = formatProductPrice(product.price, product.currency);
+  const discountPercent = getDiscountPercent(product.price, product.compare_at_price);
+  const compareAtLabel =
+    discountPercent !== null ? formatProductPrice(product.compare_at_price, product.currency) : null;
 
   return (
     <div className="flex flex-col gap-3.5 rounded-[30px] border-[1.5px] border-[var(--line)] bg-white p-3.5 transition-[transform,box-shadow,border-color] hover:-translate-y-1 hover:border-[var(--secondary-border)]">
       <Thumb product={product} className="h-[170px] w-full rounded-[22px]">
         {product.is_featured && <FeaturedBadge className="absolute top-3 left-3" />}
-        <span className="absolute bottom-3 left-3 w-fit rounded-full bg-[var(--ink)] px-3.5 py-1 font-extrabold text-white">
-          {priceLabel ?? "No price"}
+        {discountPercent !== null && (
+          <span className="absolute top-3 right-3 rounded-full bg-[var(--success)] px-2.5 py-1 text-xs font-extrabold text-white">
+            {discountPercent}% OFF
+          </span>
+        )}
+        <span className="absolute bottom-3 left-3 flex w-fit items-center gap-2 rounded-full bg-[var(--ink)] px-3.5 py-1 font-extrabold text-white">
+          <span>{priceLabel ?? "No price"}</span>
+          {compareAtLabel && (
+            <span className="text-xs font-semibold text-white/65 line-through">{compareAtLabel}</span>
+          )}
         </span>
       </Thumb>
 
       <div className="flex flex-col gap-2.5 px-1.5">
-        <h3 className="m-0 [overflow-wrap:anywhere] text-[22px] leading-[1.15] font-extrabold tracking-[-0.02em]">
-          {product.name}
-        </h3>
+        <div className="flex flex-col gap-1">
+          <h3 className="m-0 [overflow-wrap:anywhere] text-[22px] leading-[1.15] font-extrabold tracking-[-0.02em]">
+            {product.name}
+          </h3>
+          <p className="m-0 text-xs font-semibold text-[var(--muted)]">
+            {formatWeeklyClicks(weeklyClickCount)}
+          </p>
+        </div>
         <div className="flex items-center justify-between gap-2.5">
-          <span className="flex items-center gap-3">
+          <span className="flex flex-wrap items-center gap-2">
             <SelectBox checked={selected} label={`Select ${product.name}`} onChange={onToggleSelected} />
             <StatusBadgePill isActive={product.is_active} />
+            {product.is_sold_out && (
+              <span className="rounded-full bg-[var(--danger-tint)] px-2.5 py-0.5 text-xs font-bold text-[var(--danger-strong)]">
+                Sold out
+              </span>
+            )}
           </span>
           <form action={onToggleActive}>
             <ActiveToggle
@@ -525,7 +566,16 @@ function ProductCard({
             <TrashIcon className="h-[17px] w-[17px]" />
           </IconCircleButton>
           <span className="flex-1" />
-          <LinkInBioRowMenu items={[{ label: "Move up", onSelect: onMoveUp }, { label: "Move down", onSelect: onMoveDown }]} />
+          <LinkInBioRowMenu
+            items={[
+              {
+                label: product.is_sold_out ? "Mark in stock" : "Mark sold out",
+                onSelect: onToggleSoldOut,
+              },
+              { label: "Move up", onSelect: onMoveUp },
+              { label: "Move down", onSelect: onMoveDown },
+            ]}
+          />
         </div>
       )}
     </div>
@@ -534,6 +584,7 @@ function ProductCard({
 
 function ProductRow({
   product,
+  weeklyClickCount,
   selected,
   onToggleSelected,
   draggable,
@@ -548,12 +599,14 @@ function ProductRow({
   onConfirmDelete,
   onEdit,
   onToggleActive,
+  onToggleSoldOut,
   allowFeatured,
   onToggleFeatured,
   onMoveUp,
   onMoveDown,
 }: {
   product: Product;
+  weeklyClickCount: number;
   selected: boolean;
   onToggleSelected: () => void;
   draggable: boolean;
@@ -568,12 +621,16 @@ function ProductRow({
   onConfirmDelete: () => void;
   onEdit: () => void;
   onToggleActive: () => void;
+  onToggleSoldOut: () => void;
   allowFeatured: boolean;
   onToggleFeatured: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
 }) {
-  const priceLabel = formatPrice(product.price, product.currency);
+  const priceLabel = formatProductPrice(product.price, product.currency);
+  const discountPercent = getDiscountPercent(product.price, product.compare_at_price);
+  const compareAtLabel =
+    discountPercent !== null ? formatProductPrice(product.compare_at_price, product.currency) : null;
 
   return (
     <div
@@ -600,10 +657,30 @@ function ProductRow({
         <div className="flex flex-wrap items-center gap-2">
           <span className="[overflow-wrap:anywhere] text-[17px] font-bold">{product.name}</span>
           {product.is_featured && <FeaturedBadge />}
+          {product.is_sold_out && (
+            <span className="rounded-full bg-[var(--danger-tint)] px-2.5 py-0.5 text-xs font-bold text-[var(--danger-strong)]">
+              Sold out
+            </span>
+          )}
         </div>
-        <span className={`${displayFont} text-[16px] font-extrabold text-[var(--muted)]`}>
-          {priceLabel ?? "No price"}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={`${displayFont} text-[16px] font-extrabold text-[var(--muted)]`}>
+            {priceLabel ?? "No price"}
+          </span>
+          {compareAtLabel && (
+            <span className="text-sm font-semibold text-[var(--muted)]/70 line-through">
+              {compareAtLabel}
+            </span>
+          )}
+          {discountPercent !== null && (
+            <span className="rounded-full bg-[var(--success)]/15 px-2.5 py-0.5 text-xs font-extrabold text-[var(--success)]">
+              {discountPercent}% OFF
+            </span>
+          )}
+          <span className="text-xs font-semibold text-[var(--muted)]">
+            · {formatWeeklyClicks(weeklyClickCount)}
+          </span>
+        </div>
       </div>
 
       <StatusBadgePill isActive={product.is_active} />
@@ -646,7 +723,16 @@ function ProductRow({
           <IconCircleButton label="Delete product" onClick={onAskDelete} tone="red">
             <TrashIcon className="h-[17px] w-[17px]" />
           </IconCircleButton>
-          <LinkInBioRowMenu items={[{ label: "Move up", onSelect: onMoveUp }, { label: "Move down", onSelect: onMoveDown }]} />
+          <LinkInBioRowMenu
+            items={[
+              {
+                label: product.is_sold_out ? "Mark in stock" : "Mark sold out",
+                onSelect: onToggleSoldOut,
+              },
+              { label: "Move up", onSelect: onMoveUp },
+              { label: "Move down", onSelect: onMoveDown },
+            ]}
+          />
         </div>
       )}
     </div>

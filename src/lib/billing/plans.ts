@@ -13,7 +13,7 @@ export const FALLBACK_PLANS: Plan[] = [
     tagline: "For creators getting started with IG automation.",
     monthly_price_cents: 0,
     yearly_price_cents: 0,
-    currency: "USD",
+    currency: "INR",
     features: [
       "1 Instagram account",
       "Up to 3 active AutoDM rules",
@@ -38,7 +38,7 @@ export const FALLBACK_PLANS: Plan[] = [
     tagline: "For growing creators turning comments into leads.",
     monthly_price_cents: 1900,
     yearly_price_cents: 1500,
-    currency: "USD",
+    currency: "INR",
     features: [
       "Up to 3 Instagram accounts",
       "Unlimited AutoDM rules",
@@ -123,7 +123,7 @@ export const FALLBACK_PLANS: Plan[] = [
     tagline: "For teams and agencies scaling multiple accounts.",
     monthly_price_cents: 4900,
     yearly_price_cents: 3900,
-    currency: "USD",
+    currency: "INR",
     features: [
       "Up to 10 Instagram accounts",
       "Unlimited AutoDM rules",

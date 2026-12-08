@@ -17,11 +17,15 @@ interface ProductFields {
   name: string;
   description: string | null;
   image_url: string | null;
+  image_urls: string[];
   product_url: string | null;
+  cta_label: string | null;
   price: number | null;
+  compare_at_price: number | null;
   currency: string;
   is_featured: boolean;
   is_active: boolean;
+  is_sold_out: boolean;
 }
 
 function readProductFields(
@@ -30,9 +34,12 @@ function readProductFields(
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const imageUrl = String(formData.get("image_url") ?? "").trim();
+  const imageUrlsRaw = String(formData.get("image_urls") ?? "").trim();
   const productUrl = String(formData.get("product_url") ?? "").trim();
+  const ctaLabel = String(formData.get("cta_label") ?? "").trim().slice(0, 40);
   const priceRaw = String(formData.get("price") ?? "").trim();
-  const currencyRaw = String(formData.get("currency") ?? "USD").trim().toUpperCase();
+  const compareAtPriceRaw = String(formData.get("compare_at_price") ?? "").trim();
+  const currencyRaw = String(formData.get("currency") ?? "INR").trim().toUpperCase();
 
   if (!name) {
     return { ok: false, error: "Product name is required." };
@@ -46,6 +53,31 @@ function readProductFields(
     return { ok: false, error: "Product image must be an uploaded image." };
   }
 
+  let imageUrls: string[] = [];
+  if (imageUrlsRaw) {
+    try {
+      const parsedUrls = JSON.parse(imageUrlsRaw);
+      if (Array.isArray(parsedUrls)) {
+        for (const item of parsedUrls) {
+          const candidate = typeof item === "string" ? item.trim() : "";
+          if (!candidate) continue;
+          if (!isHttpUrl(candidate)) {
+            return { ok: false, error: "Every product image must be an uploaded image." };
+          }
+          if (!imageUrls.includes(candidate)) {
+            imageUrls.push(candidate);
+          }
+        }
+      }
+    } catch {
+      return { ok: false, error: "Invalid product images payload." };
+    }
+  }
+  if (imageUrls.length === 0 && imageUrl) {
+    imageUrls = [imageUrl];
+  }
+  imageUrls = imageUrls.slice(0, 5);
+
   let price: number | null = null;
   if (priceRaw) {
     price = Number(priceRaw);
@@ -55,21 +87,41 @@ function readProductFields(
     price = Math.round(price * 100) / 100;
   }
 
+  let compareAtPrice: number | null = null;
+  if (compareAtPriceRaw) {
+    compareAtPrice = Number(compareAtPriceRaw);
+    if (!Number.isFinite(compareAtPrice) || compareAtPrice < 0) {
+      return { ok: false, error: "Original price must be a number of 0 or more." };
+    }
+    compareAtPrice = Math.round(compareAtPrice * 100) / 100;
+
+    if (price === null) {
+      return { ok: false, error: "Enter a price when setting an original price." };
+    }
+    if (compareAtPrice <= price) {
+      return { ok: false, error: "Original price must be higher than the sale price." };
+    }
+  }
+
   const currency = (CURRENCIES as readonly string[]).includes(currencyRaw)
     ? currencyRaw
-    : "USD";
+    : "INR";
 
   return {
     ok: true,
     fields: {
       name,
       description: description || null,
-      image_url: imageUrl || null,
+      image_url: imageUrls[0] ?? null,
+      image_urls: imageUrls,
       product_url: productUrl || null,
+      cta_label: ctaLabel || null,
       price,
+      compare_at_price: compareAtPrice,
       currency,
       is_featured: formData.get("is_featured") === "on",
       is_active: formData.get("is_active") === "on",
+      is_sold_out: formData.get("is_sold_out") === "on",
     },
   };
 }
@@ -105,11 +157,15 @@ async function createProductCore(formData: FormData): Promise<ProductFormState> 
     name: parsed.fields.name,
     description: parsed.fields.description,
     image_url: parsed.fields.image_url,
+    image_urls: parsed.fields.image_urls,
     product_url: parsed.fields.product_url,
+    cta_label: parsed.fields.cta_label,
     price: parsed.fields.price,
+    compare_at_price: parsed.fields.compare_at_price,
     currency: parsed.fields.currency,
     is_featured: parsed.fields.is_featured,
     is_active: parsed.fields.is_active,
+    is_sold_out: parsed.fields.is_sold_out,
     position: (last?.position ?? 0) + 1,
   });
 
@@ -152,11 +208,15 @@ async function updateProductCore(id: string, formData: FormData): Promise<Produc
       name: parsed.fields.name,
       description: parsed.fields.description,
       image_url: parsed.fields.image_url,
+      image_urls: parsed.fields.image_urls,
       product_url: parsed.fields.product_url,
+      cta_label: parsed.fields.cta_label,
       price: parsed.fields.price,
+      compare_at_price: parsed.fields.compare_at_price,
       currency: parsed.fields.currency,
       is_featured: parsed.fields.is_featured,
       is_active: parsed.fields.is_active,
+      is_sold_out: parsed.fields.is_sold_out,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
@@ -209,6 +269,26 @@ export async function toggleProductActive(id: string, isActive: boolean) {
   const { error } = await supabase
     .from("products")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
+    .eq("id", id);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/dashboard/products");
+}
+
+export async function toggleProductSoldOut(id: string, isSoldOut: boolean) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not signed in.");
+
+  const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
+  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+
+  const { error } = await supabase
+    .from("products")
+    .update({ is_sold_out: isSoldOut, updated_at: new Date().toISOString() })
     .eq("id", id);
 
   if (error) throw new Error(error.message);
@@ -293,7 +373,7 @@ export async function getProductFormData(
 
   const { data: product } = await supabase
     .from("products")
-    .select("name, description, image_url, product_url, price, currency, is_featured, is_active")
+    .select("name, description, image_url, image_urls, product_url, cta_label, price, compare_at_price, currency, is_featured, is_active, is_sold_out")
     .eq("id", id)
     .maybeSingle();
 
@@ -307,11 +387,20 @@ export async function getProductFormData(
       name: product.name,
       description: product.description,
       image_url: product.image_url,
+      image_urls:
+        Array.isArray(product.image_urls) && product.image_urls.length > 0
+          ? product.image_urls
+          : product.image_url
+            ? [product.image_url]
+            : [],
       product_url: product.product_url,
+      cta_label: product.cta_label,
       price: product.price,
+      compare_at_price: product.compare_at_price,
       currency: product.currency,
       is_featured: product.is_featured,
       is_active: product.is_active,
+      is_sold_out: product.is_sold_out,
     },
   };
 }
