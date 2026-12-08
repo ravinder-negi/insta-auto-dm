@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { acceptFor, prepareUpload } from "@/lib/storage/uploadRules";
+import { compressImageForUpload } from "@/lib/storage/compressImage";
 import { displayFont } from "@/features/profile/fonts";
 import {
   CameraIcon,
@@ -82,17 +83,27 @@ export function ProfileForm({
   }
 
   async function handleAvatarChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const rawFile = event.target.files?.[0];
+    if (!rawFile) return;
 
-    const prepared = prepareUpload("avatars", file, "Photo");
-    if (!prepared.ok) {
-      toast.error(prepared.error);
+    const rawCheck = prepareUpload("avatars", rawFile, "Photo");
+    if (!rawCheck.ok) {
+      toast.error(rawCheck.error);
       return;
     }
 
     setAvatarUploading(true);
     try {
+      const file = await compressImageForUpload(rawFile, {
+        maxDimension: 512,
+        quality: 0.85,
+      });
+      const prepared = prepareUpload("avatars", file, "Photo");
+      if (!prepared.ok) {
+        toast.error(prepared.error);
+        return;
+      }
+
       const supabase = createClient();
       const path = `${userId}/avatar-${Date.now()}.${prepared.ext}`;
       const { error } = await supabase.storage

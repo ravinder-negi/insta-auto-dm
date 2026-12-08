@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { acceptFor, prepareUpload } from "@/lib/storage/uploadRules";
+import { compressImageForUpload } from "@/lib/storage/compressImage";
 import { LinkInBioPreview } from "./LinkInBioPreview";
 import { useToast } from "@/components/ui/Toast";
 import { useBilling } from "@/components/billing/BillingProvider";
@@ -120,17 +121,27 @@ export function LinkForm({
   const fileInputId = useId();
 
   async function handleUploadIcon(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const rawFile = event.target.files?.[0];
+    if (!rawFile) return;
 
-    const prepared = prepareUpload("link-icons", file, "Icon");
-    if (!prepared.ok) {
-      toast.error(prepared.error);
+    const rawCheck = prepareUpload("link-icons", rawFile, "Icon");
+    if (!rawCheck.ok) {
+      toast.error(rawCheck.error);
       return;
     }
 
     setUploading(true);
     try {
+      const file = await compressImageForUpload(rawFile, {
+        maxDimension: 256,
+        quality: 0.85,
+      });
+      const prepared = prepareUpload("link-icons", file, "Icon");
+      if (!prepared.ok) {
+        toast.error(prepared.error);
+        return;
+      }
+
       const supabase = createClient();
       const path = `${userId}/icon-${Date.now()}.${prepared.ext}`;
       const { error } = await supabase.storage
