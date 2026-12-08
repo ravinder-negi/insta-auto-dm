@@ -40,6 +40,7 @@ import { VIEW_PREFERENCE_KEYS } from "@/lib/viewPreference/keys";
 export interface LeadMagnetRow {
   id: string;
   title: string;
+  cover_url: string | null;
   file_name: string | null;
   is_active: boolean;
   leadCount: number;
@@ -369,13 +370,26 @@ export function LeadMagnetsList({
   );
 }
 
-function Tile({ id, className }: { id: string; className: string }) {
+function Tile({
+  id,
+  coverUrl,
+  className,
+}: {
+  id: string;
+  coverUrl: string | null;
+  className: string;
+}) {
   return (
     <span
       className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden text-white/90 ${className}`}
       style={{ background: linkInBioGradientFor(id) }}
     >
-      <DocumentIcon className="h-7 w-7" />
+      {coverUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-uploaded URL
+        <img src={coverUrl} alt="" className="h-full w-full object-cover" />
+      ) : (
+        <DocumentIcon className="h-7 w-7" />
+      )}
     </span>
   );
 }
@@ -418,7 +432,7 @@ function MagnetCard({
 }) {
   return (
     <div className="flex flex-col gap-3.5 rounded-[30px] border-[1.5px] border-[var(--line)] bg-white p-3.5 transition-[transform,box-shadow,border-color] hover:-translate-y-1 hover:border-[var(--secondary-border)]">
-      <Tile id={magnet.id} className="h-[120px] w-full rounded-[22px]" />
+      <Tile id={magnet.id} coverUrl={magnet.cover_url} className="h-[120px] w-full rounded-[22px]" />
 
       <div className="flex flex-col gap-2.5 px-1.5">
         <h3 className="m-0 [overflow-wrap:anywhere] text-[20px] leading-[1.15] font-extrabold tracking-[-0.02em]">
@@ -518,7 +532,7 @@ function MagnetRow({
         </span>
       )}
 
-      <Tile id={magnet.id} className="h-[60px] w-[60px] rounded-[18px]" />
+      <Tile id={magnet.id} coverUrl={magnet.cover_url} className="h-[60px] w-[60px] rounded-[18px]" />
 
       <div className="flex min-w-[200px] flex-1 flex-col gap-0.5">
         <span className="[overflow-wrap:anywhere] text-[17px] font-bold">{magnet.title}</span>

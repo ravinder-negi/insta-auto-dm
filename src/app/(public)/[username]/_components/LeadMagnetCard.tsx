@@ -10,6 +10,9 @@ export function LeadMagnetCard({
   profileId,
   title,
   description,
+  coverUrl,
+  badgeLabel,
+  ctaLabel,
   brandColor,
   buttonRadiusClass,
   tone = "light",
@@ -18,6 +21,9 @@ export function LeadMagnetCard({
   profileId: string;
   title: string;
   description: string | null;
+  coverUrl?: string | null;
+  badgeLabel?: string | null;
+  ctaLabel?: string | null;
   brandColor: string;
   buttonRadiusClass: string;
   /** "dark" renders on a solid brand-gradient card with white text, for templates
@@ -50,13 +56,21 @@ export function LeadMagnetCard({
       }
     >
       <div className="flex flex-wrap items-center gap-6">
+        {coverUrl && (
+          <div className={`h-44 w-full shrink-0 overflow-hidden sm:h-48 sm:w-44 ${buttonRadiusClass}`}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-uploaded URL */}
+            <img src={coverUrl} alt={title} className="h-full w-full object-cover" />
+          </div>
+        )}
         <div className="min-w-0 flex-1">
           <div
             className="inline-flex items-center gap-2"
             style={{ color: dark ? "rgba(255,255,255,0.85)" : `color-mix(in srgb, ${brandColor} 72%, black)` }}
           >
             <GiftIcon className="h-5 w-5" />
-            <span className="text-xs font-bold tracking-[0.12em] uppercase">Free resource</span>
+            <span className="text-xs font-bold tracking-[0.12em] uppercase">
+              {badgeLabel?.trim() || "Free resource"}
+            </span>
           </div>
 
           <h2
@@ -113,7 +127,7 @@ export function LeadMagnetCard({
                 style={{ backgroundColor: brandColor }}
               >
                 <DownloadIcon className="h-4 w-4" />
-                {pending ? "Sending…" : "Get it free"}
+                {pending ? "Sending…" : ctaLabel?.trim() || "Get it free"}
               </button>
             </form>
           )}
@@ -129,7 +143,7 @@ export function LeadMagnetCard({
           )}
         </div>
 
-        <ChecklistArtwork title={title} brandColor={brandColor} />
+        {!coverUrl && <ChecklistArtwork title={title} brandColor={brandColor} />}
       </div>
     </div>
   );

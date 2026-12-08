@@ -295,6 +295,9 @@ export interface LeadMagnet {
   profile_id: string;
   title: string;
   description: string | null;
+  cover_url: string | null;
+  badge_label: string | null;
+  cta_label: string | null;
   file_url: string;
   file_name: string | null;
   position: number;

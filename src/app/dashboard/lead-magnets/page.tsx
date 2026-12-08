@@ -41,13 +41,14 @@ export default async function LeadMagnetsPage() {
 
   const { data } = await supabase
     .from("lead_magnets")
-    .select("id, title, file_name, is_active, lead_magnet_leads(count)")
+    .select("id, title, cover_url, file_name, is_active, lead_magnet_leads(count)")
     .eq("profile_id", user.id)
     .order("position", { ascending: true });
 
   const leadMagnets: LeadMagnetRow[] = (data ?? []).map((magnet) => ({
     id: magnet.id as string,
     title: magnet.title as string,
+    cover_url: (magnet.cover_url as string | null) ?? null,
     file_name: magnet.file_name as string | null,
     is_active: magnet.is_active as boolean,
     leadCount:

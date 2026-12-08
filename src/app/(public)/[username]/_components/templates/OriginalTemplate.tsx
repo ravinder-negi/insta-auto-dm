@@ -272,6 +272,9 @@ export function OriginalTemplate({
                   profileId={profile.id}
                   title={magnet.title}
                   description={magnet.description}
+                  coverUrl={magnet.cover_url}
+                  badgeLabel={magnet.badge_label}
+                  ctaLabel={magnet.cta_label}
                   brandColor={brandColor}
                   buttonRadiusClass={buttonRadiusClass}
                 />

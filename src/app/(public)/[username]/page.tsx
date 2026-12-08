@@ -63,7 +63,7 @@ async function getActiveLeadMagnets(profileId: string) {
   const { data } = await supabase
     .from("lead_magnets")
     // Never file_url: it's only handed out after an email is submitted.
-    .select("id, profile_id, title, description, file_name, position, is_active, created_at, updated_at")
+    .select("id, profile_id, title, description, cover_url, badge_label, cta_label, file_name, position, is_active, created_at, updated_at")
     .eq("profile_id", profileId)
     .eq("is_active", true)
     .order("position", { ascending: true })

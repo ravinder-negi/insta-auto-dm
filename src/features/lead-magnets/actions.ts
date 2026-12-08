@@ -16,6 +16,9 @@ export type LeadMagnetFormState =
 interface LeadMagnetFields {
   title: string;
   description: string | null;
+  cover_url: string | null;
+  badge_label: string | null;
+  cta_label: string | null;
   file_url: string;
   file_name: string | null;
   is_active: boolean;
@@ -26,11 +29,18 @@ function readLeadMagnetFields(
 ): { ok: true; fields: LeadMagnetFields } | { ok: false; error: string } {
   const title = String(formData.get("title") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
+  const coverUrl = String(formData.get("cover_url") ?? "").trim();
+  const badgeLabel = String(formData.get("badge_label") ?? "").trim().slice(0, 40);
+  const ctaLabel = String(formData.get("cta_label") ?? "").trim().slice(0, 40);
   const fileUrl = String(formData.get("file_url") ?? "").trim();
   const fileName = String(formData.get("file_name") ?? "").trim();
 
   if (!title) {
     return { ok: false, error: "Title is required." };
+  }
+
+  if (coverUrl && !isHttpUrl(coverUrl)) {
+    return { ok: false, error: "Cover image must be a valid uploaded image." };
   }
 
   if (!isHttpUrl(fileUrl)) {
@@ -42,6 +52,9 @@ function readLeadMagnetFields(
     fields: {
       title,
       description: description || null,
+      cover_url: coverUrl || null,
+      badge_label: badgeLabel || null,
+      cta_label: ctaLabel || null,
       file_url: fileUrl,
       file_name: fileName || null,
       is_active: formData.get("is_active") === "on",
@@ -74,6 +87,9 @@ async function createLeadMagnetCore(formData: FormData): Promise<LeadMagnetFormS
     profile_id: user.id,
     title: parsed.fields.title,
     description: parsed.fields.description,
+    cover_url: parsed.fields.cover_url,
+    badge_label: parsed.fields.badge_label,
+    cta_label: parsed.fields.cta_label,
     file_url: parsed.fields.file_url,
     file_name: parsed.fields.file_name,
     is_active: parsed.fields.is_active,
@@ -113,6 +129,9 @@ async function updateLeadMagnetCore(id: string, formData: FormData): Promise<Lea
     .update({
       title: parsed.fields.title,
       description: parsed.fields.description,
+      cover_url: parsed.fields.cover_url,
+      badge_label: parsed.fields.badge_label,
+      cta_label: parsed.fields.cta_label,
       file_url: parsed.fields.file_url,
       file_name: parsed.fields.file_name,
       is_active: parsed.fields.is_active,
@@ -232,7 +251,7 @@ export async function getLeadMagnetFormData(
   // the owner.
   const { data: magnet } = await createAdminClient()
     .from("lead_magnets")
-    .select("title, description, file_url, file_name, is_active")
+    .select("title, description, cover_url, badge_label, cta_label, file_url, file_name, is_active")
     .eq("id", id)
     .eq("profile_id", user.id)
     .maybeSingle();
@@ -246,6 +265,9 @@ export async function getLeadMagnetFormData(
     initialValues: {
       title: magnet.title,
       description: magnet.description,
+      cover_url: magnet.cover_url,
+      badge_label: magnet.badge_label,
+      cta_label: magnet.cta_label,
       file_url: magnet.file_url,
       file_name: magnet.file_name,
       is_active: magnet.is_active,

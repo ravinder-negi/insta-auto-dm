@@ -61,7 +61,7 @@ export function LeadMagnetFormModal({
   const isEdit = Boolean(leadMagnetId);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--ink)]/55 p-5">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--ink)]/55 p-0 sm:items-center sm:p-4 lg:p-6">
       <button
         type="button"
         aria-label="Close"
@@ -73,31 +73,42 @@ export function LeadMagnetFormModal({
         role="dialog"
         aria-modal="true"
         aria-label={isEdit ? "Edit lead magnet" : "Add lead magnet"}
-        className="relative my-auto flex w-full max-w-[520px] flex-col gap-4.5 rounded-[32px] bg-white p-8 shadow-[0_50px_100px_-30px_rgba(0,0,0,.6)]"
+        className="relative flex max-h-[95dvh] w-full max-w-[1080px] flex-col overflow-hidden rounded-t-[24px] bg-white shadow-[0_50px_100px_-30px_rgba(0,0,0,.6)] sm:max-h-[92dvh] sm:rounded-[24px]"
       >
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="m-0 text-[28px] font-extrabold tracking-[-0.03em]">
-            {isEdit ? "Edit lead magnet" : "Add lead magnet"}
-          </h3>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-3.5 sm:px-7">
+          <div className="flex flex-col gap-0.5">
+            <h3 className="m-0 text-[20px] font-extrabold tracking-[-0.02em] sm:text-[22px]">
+              {isEdit ? "Edit lead magnet" : "Add lead magnet"}
+            </h3>
+            <p className="m-0 text-xs text-[var(--muted)] sm:text-[13px]">
+              Title and downloadable file are required.
+            </p>
+          </div>
           <button
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="flex h-[42px] w-[42px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-white text-[var(--ink)] transition-colors hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-soft-bg)]"
+            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border-0 bg-[var(--bg)] text-[var(--ink)] transition-colors hover:bg-[var(--secondary-soft-bg)]"
           >
             <CloseIcon className="h-[18px] w-[18px]" />
           </button>
         </div>
 
-        {data.status === "loading" && <LeadMagnetFormSkeleton />}
+        {data.status === "loading" && (
+          <div className="p-6 sm:p-7">
+            <LeadMagnetFormSkeleton />
+          </div>
+        )}
 
         {data.status === "error" && (
-          <PlanLimitModalCard
-            message={data.message}
-            code={data.code}
-            limitTitle="Lead magnet limit reached"
-            onClose={onClose}
-          />
+          <div className="p-6 sm:p-7">
+            <PlanLimitModalCard
+              message={data.message}
+              code={data.code}
+              limitTitle="Lead magnet limit reached"
+              onClose={onClose}
+            />
+          </div>
         )}
 
         {data.status === "ready" && (
