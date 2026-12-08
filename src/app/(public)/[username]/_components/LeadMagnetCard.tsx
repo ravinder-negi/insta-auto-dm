@@ -40,13 +40,13 @@ export function LeadMagnetCard({
       style={
         dark
           ? {
-              borderColor: "rgba(255,255,255,0.2)",
-              background: `linear-gradient(135deg, color-mix(in srgb, ${brandColor} 72%, black) 0%, ${brandColor} 100%)`,
-            }
+            borderColor: "rgba(255,255,255,0.2)",
+            background: `linear-gradient(135deg, color-mix(in srgb, ${brandColor} 72%, black) 0%, ${brandColor} 100%)`,
+          }
           : {
-              borderColor: `${brandColor}33`,
-              background: `linear-gradient(120deg, ${brandColor}1a, ${brandColor}0f 55%, ${brandColor}1f)`,
-            }
+            borderColor: `${brandColor}33`,
+            background: `linear-gradient(120deg, ${brandColor}1a, ${brandColor}0f 55%, ${brandColor}1f)`,
+          }
       }
     >
       <div className="flex flex-wrap items-center gap-6">

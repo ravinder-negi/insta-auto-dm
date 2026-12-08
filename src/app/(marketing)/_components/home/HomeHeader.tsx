@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { href: "/#how", label: "How it works" },
   { href: "/#leads", label: "Lead capture" },
   { href: "/#analytics", label: "Analytics" },
+  { href: "/#pricing", label: "Pricing" },
 ];
 
 export function HomeHeader() {

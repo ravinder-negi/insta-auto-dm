@@ -28,6 +28,9 @@ export function HomeFooter() {
               <a href="#analytics" className="text-[var(--muted)] transition-colors hover:text-[var(--accent)]">
                 Analytics
               </a>
+              <Link href="/#pricing" className="text-[var(--muted)] transition-colors hover:text-[var(--accent)]">
+                Pricing
+              </Link>
             </div>
             <div className="flex flex-col gap-2.5 text-[15px]">
               <div className="font-bold">Account</div>

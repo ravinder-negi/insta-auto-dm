@@ -1,7 +1,9 @@
+import { BillingStatusBanner } from "@/components/billing/BillingStatusBanner";
 import { signOut } from "@/features/auth/actions/login";
 import { createClient } from "@/lib/supabase/server";
 import { getMonthlyDmUsage } from "@/lib/billing/limits";
 import { getUserBillingContext } from "@/lib/billing/plans";
+import { syncStripeCheckoutSessionForUser } from "@/lib/billing/subscriptions";
 import { linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
 import {
   AccountIdentityCard,
@@ -33,12 +35,30 @@ function resolveAuthProvider(user: {
   return { label, hasPassword };
 }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const supabase = await createClient();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ data: { user } }, resolvedSearchParams] = await Promise.all([
+    supabase.auth.getUser(),
+    searchParams,
+  ]);
+
+  const rawBillingStatus = resolvedSearchParams.billing;
+  const billingStatus =
+    rawBillingStatus === "success" || rawBillingStatus === "canceled"
+      ? rawBillingStatus
+      : null;
+  const rawSessionId = resolvedSearchParams.session_id;
+  const sessionId = typeof rawSessionId === "string" ? rawSessionId.trim() : "";
+
+  let checkoutSyncResult: { synced: boolean; error?: string } | null = null;
+  if (user && billingStatus === "success" && sessionId) {
+    checkoutSyncResult = await syncStripeCheckoutSessionForUser(user.id, sessionId);
+  }
 
   const [profileResult, accountRowsResult, billing, monthlyDmCount] = await Promise.all([
     user
@@ -92,6 +112,14 @@ export default async function SettingsPage() {
     <div className={linkInBioWrapperClass} style={linkInBioCssVars}>
       <div className="flex flex-col gap-6">
         <SettingsHero />
+
+        {billingStatus && (
+          <BillingStatusBanner
+            status={billingStatus}
+            synced={Boolean(checkoutSyncResult?.synced)}
+            syncError={checkoutSyncResult?.error ?? null}
+          />
+        )}
 
         <AccountIdentityCard
           email={email}

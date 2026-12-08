@@ -204,10 +204,10 @@ export function OriginalTemplate({
                     style={
                       link.is_featured
                         ? {
-                            borderLeft: "4px solid var(--brand-color)",
-                            backgroundImage:
-                              "linear-gradient(90deg, color-mix(in srgb, var(--brand-color) 6%, transparent), transparent 55%)",
-                          }
+                          borderLeft: "4px solid var(--brand-color)",
+                          backgroundImage:
+                            "linear-gradient(90deg, color-mix(in srgb, var(--brand-color) 6%, transparent), transparent 55%)",
+                        }
                         : undefined
                     }
                   >

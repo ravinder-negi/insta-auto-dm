@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/ui/Avatar";
+import { BillingPortalButton } from "@/components/billing/BillingPortalButton";
 import { ManagePlanButton } from "@/components/billing/ManagePlanButton";
 import { SignOutButton } from "@/components/layout/SignOutButton";
 import { DeleteAccountButton } from "./DeleteAccountButton";
@@ -295,7 +296,10 @@ export function PlanUsageCard({
             )}
           </div>
 
-          <ManagePlanButton />
+          <div className="flex flex-wrap items-center gap-2.5">
+            <BillingPortalButton subscription={subscription} />
+            <ManagePlanButton />
+          </div>
         </div>
 
         {subscription?.current_period_end && (

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getActivePlans } from "@/lib/billing/plans";
 import "./_components/home/animations.css";
 import { HomeHeader } from "./_components/home/HomeHeader";
 import { HomeHero } from "./_components/home/HomeHero";
@@ -12,6 +13,7 @@ import { HomeFlows } from "./_components/home/HomeFlows";
 import { HomeLeadsMagnets } from "./_components/home/HomeLeadsMagnets";
 import { HomeAnalytics } from "./_components/home/HomeAnalytics";
 import { HomeAccountsBand } from "./_components/home/HomeAccountsBand";
+import { HomePricing } from "./_components/home/HomePricing";
 import { HomeCta } from "./_components/home/HomeCta";
 import { HomeFooter } from "./_components/home/HomeFooter";
 import { homeCssVars, homeWrapperClass } from "./_components/home/fonts";
@@ -26,6 +28,8 @@ export default async function Home() {
     redirect("/dashboard");
   }
 
+  const { plans } = await getActivePlans(supabase);
+
   return (
     <div className={homeWrapperClass} style={homeCssVars}>
       <HomeHeader />
@@ -39,6 +43,7 @@ export default async function Home() {
       <HomeLeadsMagnets />
       <HomeAnalytics />
       <HomeAccountsBand />
+      <HomePricing plans={plans} />
       <HomeCta />
       <HomeFooter />
     </div>

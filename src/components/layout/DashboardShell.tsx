@@ -26,7 +26,7 @@ import {
 } from "@/components/icons";
 import { SignOutDialog } from "./SignOutDialog";
 import { BillingProvider, useBilling } from "@/components/billing/BillingProvider";
-import type { Plan } from "@/types";
+import type { Plan, Subscription } from "@/types";
 // import { ThemeToggle } from "./ThemeToggle";
 import { ToastProvider } from "@/components/ui/Toast";
 import { Logo } from "@/components/ui/Logo";
@@ -200,6 +200,7 @@ export function DashboardShell({
   plans = [],
   currentPlan = null,
   currentPlanId = null,
+  subscription = null,
   signOutAction,
 }: {
   children: ReactNode;
@@ -209,6 +210,7 @@ export function DashboardShell({
   plans?: Plan[];
   currentPlan?: Plan | null;
   currentPlanId?: string | null;
+  subscription?: Subscription | null;
   signOutAction: () => Promise<void>;
 }) {
   const pathname = usePathname();
@@ -362,7 +364,12 @@ export function DashboardShell({
 
   return (
     <ToastProvider>
-      <BillingProvider plans={plans} currentPlan={currentPlan} currentPlanId={currentPlanId}>
+      <BillingProvider
+        plans={plans}
+        currentPlan={currentPlan}
+        currentPlanId={currentPlanId}
+        subscription={subscription}
+      >
       <div
         className="dashboard-theme relative flex h-dvh min-h-0 overflow-hidden"
         style={{ backgroundColor: "var(--background)", color: "var(--foreground)" }}

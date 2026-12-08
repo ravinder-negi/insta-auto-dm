@@ -57,10 +57,10 @@ Migration: `supabase/migrations/20261203020000_create_plans_and_subscriptions.sq
 
 ---
 
-## Phase 5: Payment Gateway (Stripe / Razorpay)
-1. `POST /api/billing/checkout` — Create checkout session for selected `plan_id` + `billing_cycle`.
-2. `POST /api/billing/portal` — Redirect users to manage payment methods or cancel.
-3. `POST /api/webhooks/billing` — Verify webhook signature and update `subscriptions` via `createAdminClient()`.
+## Phase 5: Payment Gateway (Stripe / Razorpay) — Done
+1. [x] `POST /api/billing/checkout` — Create checkout session for selected `plan_id` + `billing_cycle` (routes existing Stripe subscribers to Portal to avoid double-billing).
+2. [x] `POST /api/billing/portal` — Redirect users to manage payment methods or cancel (Stripe Billing Portal + Razorpay subscription management/cancellation).
+3. [x] `POST /api/webhooks/billing` — Verify webhook signature (`stripe-signature` / `x-razorpay-signature`) and update `subscriptions` via `createAdminClient()` with idempotency tracking.
 
 ---
 

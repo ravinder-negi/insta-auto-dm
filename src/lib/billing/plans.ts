@@ -209,6 +209,29 @@ export interface UserBillingContext {
   currentPlan: Plan;
 }
 
+/**
+ * Fetches active plans ordered by `sort_order`, falling back to `FALLBACK_PLANS`
+ * if the billing tables haven't been migrated yet or return no active rows.
+ */
+export async function getActivePlans(client?: SupabaseClient): Promise<{
+  plans: Plan[];
+  plansError: unknown;
+}> {
+  const supabase = client ?? (await createClient());
+  const { data: plansData, error: plansError } = await supabase
+    .from("plans")
+    .select("*")
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true });
+
+  const plans =
+    !plansError && plansData && plansData.length > 0
+      ? (plansData as Plan[]).map(normalizePlan)
+      : FALLBACK_PLANS;
+
+  return { plans, plansError };
+}
+
 /** Fetches active plans and the user's subscription, falling back to default tiers
  *  if the billing tables haven't been migrated yet. */
 export async function getUserBillingContext(
@@ -217,23 +240,14 @@ export async function getUserBillingContext(
 ): Promise<UserBillingContext> {
   const supabase = client ?? (await createClient());
 
-  const [{ data: plansData, error: plansError }, { data: subData }] = await Promise.all([
-    supabase
-      .from("plans")
-      .select("*")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true }),
+  const [{ plans, plansError }, { data: subData }] = await Promise.all([
+    getActivePlans(supabase),
     supabase
       .from("subscriptions")
       .select("*")
       .eq("user_id", userId)
       .maybeSingle(),
   ]);
-
-  const plans =
-    !plansError && plansData && plansData.length > 0
-      ? (plansData as Plan[]).map(normalizePlan)
-      : FALLBACK_PLANS;
 
   const subscription = (subData as Subscription | null) ?? null;
   const isEntitledStatus =

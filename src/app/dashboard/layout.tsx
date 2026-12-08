@@ -43,6 +43,7 @@ export default async function DashboardLayout({
       plans={billing.plans}
       currentPlan={billing.currentPlan}
       currentPlanId={billing.currentPlan.id}
+      subscription={billing.subscription}
       signOutAction={signOut}
     >
       <ReconnectBanner
