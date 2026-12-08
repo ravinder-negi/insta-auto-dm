@@ -15,6 +15,7 @@ export const CONNECT_PERMISSIONS = [
   "Read comments on your posts and lives",
   "Send DMs and replies for you",
   "View your basic profile details",
+  "Publish posts, reels and stories",
 ] as const;
 
 /** The two most common reasons a connect works but automations don't. */

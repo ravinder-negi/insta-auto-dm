@@ -6,6 +6,7 @@ export const INSTAGRAM_SCOPES = [
   "instagram_manage_messages",
   "instagram_manage_comments",
   "instagram_manage_insights",
+  "instagram_content_publish",
 ] as const;
 
 const SCOPE_LABELS: Record<(typeof INSTAGRAM_SCOPES)[number], string> = {
@@ -13,6 +14,7 @@ const SCOPE_LABELS: Record<(typeof INSTAGRAM_SCOPES)[number], string> = {
   instagram_manage_messages: "send DMs",
   instagram_manage_comments: "read comments",
   instagram_manage_insights: "view account and post insights",
+  instagram_content_publish: "publish posts, reels and stories",
 };
 
 /**

@@ -90,6 +90,50 @@ const DM_ATTACHMENT_RULES: Record<
 
 export const DM_ATTACHMENTS_BUCKET = "dm-attachments";
 
+export const POST_MEDIA_BUCKET = "post-media";
+
+const POST_VIDEO_TYPES = {
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
+} as const;
+
+const POST_MEDIA_RULES: Record<
+  "image" | "video" | "any",
+  { maxBytes: number; types: Record<string, string>; kinds: string }
+> = {
+  image: {
+    maxBytes: 8 * MB,
+    types: IMAGE_TYPES,
+    kinds: "a PNG, JPG or WebP image",
+  },
+  video: {
+    maxBytes: 50 * MB,
+    types: POST_VIDEO_TYPES,
+    kinds: "an MP4 or MOV video",
+  },
+  any: {
+    maxBytes: 50 * MB,
+    types: { ...IMAGE_TYPES, ...POST_VIDEO_TYPES },
+    kinds: "a PNG, JPG, WebP image or MP4/MOV video",
+  },
+};
+
+export function acceptForPostMedia(kind: "image" | "video" | "any"): string {
+  const types = POST_MEDIA_RULES[kind].types;
+  const extensions = [...new Set(Object.values(types))].map((ext) => `.${ext}`);
+  return [...Object.keys(types), ...extensions].join(",");
+}
+
+export function preparePostMediaUpload(
+  kind: "image" | "video" | "any",
+  file: File
+): { ok: true; contentType: string; ext: string; mediaType: "image" | "video" } | { ok: false; error: string } {
+  const result = validateFileAgainstRule(POST_MEDIA_RULES[kind], file, "Media");
+  if (!result.ok) return result;
+  const mediaType = result.contentType.startsWith("video/") ? "video" : "image";
+  return { ...result, mediaType };
+}
+
 export function acceptForDmAttachment(kind: DmAttachmentKind): string {
   const types = DM_ATTACHMENT_RULES[kind].types;
   const extensions = [...new Set(Object.values(types))].map((ext) => `.${ext}`);

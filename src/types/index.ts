@@ -489,3 +489,40 @@ export interface Subscription {
   created_at: string;
   updated_at: string;
 }
+
+export type PostType = "image" | "video" | "reel" | "story" | "carousel";
+
+export type PostStatus = "draft" | "scheduled" | "publishing" | "published" | "failed";
+
+export interface PostMediaItem {
+  url: string;
+  media_type: "image" | "video";
+  storage_path?: string;
+}
+
+export interface PostUserTag {
+  username: string;
+  x: number;
+  y: number;
+}
+
+export interface ScheduledPost {
+  id: string;
+  instagram_account_id: string;
+  post_type: PostType;
+  caption: string | null;
+  media_items: PostMediaItem[];
+  cover_url: string | null;
+  share_to_feed: boolean;
+  alt_text?: string | null;
+  collaborators?: string[];
+  user_tags?: PostUserTag[];
+  status: PostStatus;
+  scheduled_at: string | null;
+  published_at: string | null;
+  ig_container_id: string | null;
+  ig_media_id: string | null;
+  error_message: string | null;
+  created_at: string;
+  updated_at: string;
+}
