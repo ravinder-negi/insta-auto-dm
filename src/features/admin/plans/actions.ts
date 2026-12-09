@@ -62,7 +62,9 @@ function normalizePlanPayload(input: PlanFormInput) {
 
 function revalidatePlanPaths() {
   revalidatePath("/");
+  revalidatePath("/dashboard/admin", "layout");
   revalidatePath("/dashboard/admin/plans", "layout");
+  revalidatePath("/dashboard/admin/users");
   revalidatePath("/dashboard/settings");
   revalidatePath("/dashboard", "layout");
 }

@@ -316,7 +316,7 @@ export function DashboardShell({
                 isAdmin && groupIndex === NAV_GROUPS.length - 1
                   ? [
                       ...group.links,
-                      { href: "/dashboard/admin/plans", label: "Admin", icon: ShieldIcon },
+                      { href: "/dashboard/admin", label: "Admin", icon: ShieldIcon },
                     ]
                   : group.links;
 
