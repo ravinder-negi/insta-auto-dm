@@ -6,6 +6,11 @@ import { useBilling } from "@/components/billing/BillingProvider";
 import { useToast } from "@/components/ui/Toast";
 import { LinkInBioRowMenu } from "@/components/ui/LinkInBioRowMenu";
 import {
+  SortableItem,
+  SortableList,
+  type SortableItemRenderProps,
+} from "@/components/ui/SortableList";
+import {
   ActiveToggle,
   BulkDeleteBar,
   DeleteConfirmBar,
@@ -74,7 +79,6 @@ export function ProductsList({
   const [editProductId, setEditProductId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [localOrder, setLocalOrder] = useState<string[] | null>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
   const [pendingReorders, setPendingReorders] = useState(0);
   const reorderQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const [view, setView] = useState<ViewMode>(initialView);
@@ -189,20 +193,6 @@ export function ProductsList({
     const nextIds = order.map((product) => product.id);
     [nextIds[index], nextIds[neighbor]] = [nextIds[neighbor], nextIds[index]];
     saveOrder(nextIds);
-  }
-
-  function handleDrop(targetId: string) {
-    if (!draggingId || draggingId === targetId) return;
-
-    const fromIndex = order.findIndex((product) => product.id === draggingId);
-    const toIndex = order.findIndex((product) => product.id === targetId);
-    if (fromIndex === -1 || toIndex === -1) return;
-
-    const next = [...order];
-    const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
-    setDraggingId(null);
-    saveOrder(next.map((product) => product.id));
   }
 
   function saveOrder(nextIds: string[]) {
@@ -342,36 +332,43 @@ export function ProductsList({
       )}
 
       {view === "list" && !isEmptyCollection && !isEmptyFiltered && (
-        <div className="flex flex-col gap-3">
+        <SortableList
+          items={filtered.map((product) => product.id)}
+          disabled={Boolean(search || statusFilter !== "all")}
+          onReorder={saveOrder}
+        >
           {filtered.map((product) => (
-            <ProductRow
+            <SortableItem
               key={product.id}
-              product={product}
-              weeklyClickCount={weeklyClicks[product.id] ?? 0}
-              selected={selected.has(product.id)}
-              onToggleSelected={() => toggleSelected(product.id)}
-              draggable={!search && statusFilter === "all"}
-              dragging={draggingId === product.id}
-              onDragStart={() => setDraggingId(product.id)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => handleDrop(product.id)}
-              onDragEnd={() => setDraggingId(null)}
-              confirmingDelete={deletingId === product.id}
-              onAskDelete={() => setDeletingId(product.id)}
-              onCancelDelete={() => setDeletingId(null)}
-              onConfirmDelete={() => handleDelete(product.id, product.name)}
-              onEdit={() => setEditProductId(product.id)}
-              onToggleActive={() => handleToggleActive(product.id, product.name, !product.is_active)}
-              onToggleSoldOut={() => handleToggleSoldOut(product.id, product.name, !product.is_sold_out)}
-              allowFeatured={allowFeatured}
-              onToggleFeatured={() =>
-                handleToggleFeatured(product.id, product.name, !product.is_featured)
-              }
-              onMoveUp={() => handleMove(product.id, "up")}
-              onMoveDown={() => handleMove(product.id, "down")}
-            />
+              id={product.id}
+              disabled={Boolean(search || statusFilter !== "all")}
+            >
+              {(sortable) => (
+                <ProductRow
+                  product={product}
+                  weeklyClickCount={weeklyClicks[product.id] ?? 0}
+                  selected={selected.has(product.id)}
+                  onToggleSelected={() => toggleSelected(product.id)}
+                  draggable={!search && statusFilter === "all"}
+                  sortable={sortable}
+                  confirmingDelete={deletingId === product.id}
+                  onAskDelete={() => setDeletingId(product.id)}
+                  onCancelDelete={() => setDeletingId(null)}
+                  onConfirmDelete={() => handleDelete(product.id, product.name)}
+                  onEdit={() => setEditProductId(product.id)}
+                  onToggleActive={() => handleToggleActive(product.id, product.name, !product.is_active)}
+                  onToggleSoldOut={() => handleToggleSoldOut(product.id, product.name, !product.is_sold_out)}
+                  allowFeatured={allowFeatured}
+                  onToggleFeatured={() =>
+                    handleToggleFeatured(product.id, product.name, !product.is_featured)
+                  }
+                  onMoveUp={() => handleMove(product.id, "up")}
+                  onMoveDown={() => handleMove(product.id, "down")}
+                />
+              )}
+            </SortableItem>
           ))}
-        </div>
+        </SortableList>
       )}
 
       {(isEmptyCollection || isEmptyFiltered) && (
@@ -588,11 +585,7 @@ function ProductRow({
   selected,
   onToggleSelected,
   draggable,
-  dragging,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
+  sortable,
   confirmingDelete,
   onAskDelete,
   onCancelDelete,
@@ -610,11 +603,7 @@ function ProductRow({
   selected: boolean;
   onToggleSelected: () => void;
   draggable: boolean;
-  dragging: boolean;
-  onDragStart: () => void;
-  onDragOver: (event: React.DragEvent) => void;
-  onDrop: () => void;
-  onDragEnd: () => void;
+  sortable: SortableItemRenderProps;
   confirmingDelete: boolean;
   onAskDelete: () => void;
   onCancelDelete: () => void;
@@ -634,21 +623,22 @@ function ProductRow({
 
   return (
     <div
-      draggable={draggable}
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onDragEnd={onDragEnd}
+      ref={sortable.setNodeRef}
+      style={sortable.style}
       className={`flex flex-wrap items-center gap-3 rounded-[24px] border-[1.5px] border-[var(--line)] bg-white p-3 pr-4.5 transition-[box-shadow,border-color,opacity] hover:border-[var(--secondary-border)] ${
-        dragging ? "opacity-40" : ""
+        sortable.isDragging ? "opacity-60 shadow-lg" : ""
       }`}
     >
       <SelectBox checked={selected} label={`Select ${product.name}`} onChange={onToggleSelected} />
 
       {draggable && (
-        <span className="hidden h-8 w-5 shrink-0 cursor-grab items-center justify-center text-[#B9B4C7] active:cursor-grabbing sm:flex" aria-hidden="true">
+        <button
+          {...sortable.handleProps}
+          aria-label={`Reorder ${product.name}`}
+          className="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[#B9B4C7] hover:text-[var(--ink)] active:cursor-grabbing"
+        >
           <GripIcon className="h-4 w-4" />
-        </span>
+        </button>
       )}
 
       <Thumb product={product} className="h-[60px] w-[60px] rounded-[18px]" />

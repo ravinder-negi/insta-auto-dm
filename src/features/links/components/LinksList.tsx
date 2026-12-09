@@ -5,6 +5,11 @@ import { useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { LinkInBioRowMenu } from "@/components/ui/LinkInBioRowMenu";
 import {
+  SortableItem,
+  SortableList,
+  type SortableItemRenderProps,
+} from "@/components/ui/SortableList";
+import {
   ActiveToggle,
   BulkDeleteBar,
   DeleteConfirmBar,
@@ -68,7 +73,6 @@ export function LinksList({
   const [editLinkId, setEditLinkId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [localOrder, setLocalOrder] = useState<string[] | null>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
   const [pendingReorders, setPendingReorders] = useState(0);
   const reorderQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const [view, setView] = useState<ViewMode>(initialView);
@@ -161,20 +165,6 @@ export function LinksList({
   function handleCopy(url: string) {
     navigator.clipboard.writeText(url);
     toast.info("URL copied.");
-  }
-
-  function handleDrop(targetId: string) {
-    if (!draggingId || draggingId === targetId) return;
-
-    const fromIndex = order.findIndex((link) => link.id === draggingId);
-    const toIndex = order.findIndex((link) => link.id === targetId);
-    if (fromIndex === -1 || toIndex === -1) return;
-
-    const next = [...order];
-    const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
-    setDraggingId(null);
-    saveOrder(next.map((link) => link.id));
   }
 
   function saveOrder(nextIds: string[]) {
@@ -312,32 +302,39 @@ export function LinksList({
       )}
 
       {view === "list" && !isEmptyCollection && !isEmptyFiltered && (
-        <div className="flex flex-col gap-3">
+        <SortableList
+          items={filtered.map((link) => link.id)}
+          disabled={Boolean(search || statusFilter !== "all")}
+          onReorder={saveOrder}
+        >
           {filtered.map((link) => (
-            <LinkRow
+            <SortableItem
               key={link.id}
-              link={link}
-              brandColor={brandColor}
-              selected={selected.has(link.id)}
-              onToggleSelected={() => toggleSelected(link.id)}
-              draggable={!search && statusFilter === "all"}
-              dragging={draggingId === link.id}
-              onDragStart={() => setDraggingId(link.id)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => handleDrop(link.id)}
-              onDragEnd={() => setDraggingId(null)}
-              confirmingDelete={deletingId === link.id}
-              onAskDelete={() => setDeletingId(link.id)}
-              onCancelDelete={() => setDeletingId(null)}
-              onConfirmDelete={() => handleDelete(link.id, link.title)}
-              onEdit={() => setEditLinkId(link.id)}
-              onToggleActive={() => handleToggle(link.id, link.title, !link.is_active)}
-              onMoveUp={() => handleMove(link.id, "up")}
-              onMoveDown={() => handleMove(link.id, "down")}
-              onCopy={() => handleCopy(link.url)}
-            />
+              id={link.id}
+              disabled={Boolean(search || statusFilter !== "all")}
+            >
+              {(sortable) => (
+                <LinkRow
+                  link={link}
+                  brandColor={brandColor}
+                  selected={selected.has(link.id)}
+                  onToggleSelected={() => toggleSelected(link.id)}
+                  draggable={!search && statusFilter === "all"}
+                  sortable={sortable}
+                  confirmingDelete={deletingId === link.id}
+                  onAskDelete={() => setDeletingId(link.id)}
+                  onCancelDelete={() => setDeletingId(null)}
+                  onConfirmDelete={() => handleDelete(link.id, link.title)}
+                  onEdit={() => setEditLinkId(link.id)}
+                  onToggleActive={() => handleToggle(link.id, link.title, !link.is_active)}
+                  onMoveUp={() => handleMove(link.id, "up")}
+                  onMoveDown={() => handleMove(link.id, "down")}
+                  onCopy={() => handleCopy(link.url)}
+                />
+              )}
+            </SortableItem>
           ))}
-        </div>
+        </SortableList>
       )}
 
       {(isEmptyCollection || isEmptyFiltered) && (
@@ -493,11 +490,7 @@ function LinkRow({
   selected,
   onToggleSelected,
   draggable,
-  dragging,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
+  sortable,
   confirmingDelete,
   onAskDelete,
   onCancelDelete,
@@ -513,11 +506,7 @@ function LinkRow({
   selected: boolean;
   onToggleSelected: () => void;
   draggable: boolean;
-  dragging: boolean;
-  onDragStart: () => void;
-  onDragOver: (event: React.DragEvent) => void;
-  onDrop: () => void;
-  onDragEnd: () => void;
+  sortable: SortableItemRenderProps;
   confirmingDelete: boolean;
   onAskDelete: () => void;
   onCancelDelete: () => void;
@@ -530,21 +519,22 @@ function LinkRow({
 }) {
   return (
     <div
-      draggable={draggable}
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onDragEnd={onDragEnd}
+      ref={sortable.setNodeRef}
+      style={sortable.style}
       className={`flex flex-wrap items-center gap-3 rounded-[24px] border-[1.5px] border-[var(--line)] bg-white p-3 pr-4.5 transition-[box-shadow,border-color,opacity] hover:border-[var(--secondary-border)] ${
-        dragging ? "opacity-40" : ""
+        sortable.isDragging ? "opacity-60 shadow-lg" : ""
       }`}
     >
       <SelectBox checked={selected} label={`Select ${link.title}`} onChange={onToggleSelected} />
 
       {draggable && (
-        <span className="hidden h-8 w-5 shrink-0 cursor-grab items-center justify-center text-[#B9B4C7] active:cursor-grabbing sm:flex" aria-hidden="true">
+        <button
+          {...sortable.handleProps}
+          aria-label={`Reorder ${link.title}`}
+          className="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[#B9B4C7] hover:text-[var(--ink)] active:cursor-grabbing"
+        >
           <GripIcon className="h-4 w-4" />
-        </span>
+        </button>
       )}
 
       <LinkThumb link={link} brandColor={brandColor} className="h-[46px] w-[46px] rounded-2xl" />

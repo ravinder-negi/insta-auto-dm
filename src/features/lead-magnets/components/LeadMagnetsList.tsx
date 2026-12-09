@@ -6,6 +6,11 @@ import { useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { LinkInBioRowMenu } from "@/components/ui/LinkInBioRowMenu";
 import {
+  SortableItem,
+  SortableList,
+  type SortableItemRenderProps,
+} from "@/components/ui/SortableList";
+import {
   ActiveToggle,
   BulkDeleteBar,
   DeleteConfirmBar,
@@ -70,7 +75,6 @@ export function LeadMagnetsList({
   const [editMagnetId, setEditMagnetId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [localOrder, setLocalOrder] = useState<string[] | null>(null);
-  const [draggingId, setDraggingId] = useState<string | null>(null);
   const [pendingReorders, setPendingReorders] = useState(0);
   const reorderQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const [view, setView] = useState<ViewMode>(initialView);
@@ -160,20 +164,6 @@ export function LeadMagnetsList({
     const nextIds = order.map((magnet) => magnet.id);
     [nextIds[index], nextIds[neighbor]] = [nextIds[neighbor], nextIds[index]];
     saveOrder(nextIds);
-  }
-
-  function handleDrop(targetId: string) {
-    if (!draggingId || draggingId === targetId) return;
-
-    const fromIndex = order.findIndex((magnet) => magnet.id === draggingId);
-    const toIndex = order.findIndex((magnet) => magnet.id === targetId);
-    if (fromIndex === -1 || toIndex === -1) return;
-
-    const next = [...order];
-    const [moved] = next.splice(fromIndex, 1);
-    next.splice(toIndex, 0, moved);
-    setDraggingId(null);
-    saveOrder(next.map((magnet) => magnet.id));
   }
 
   function saveOrder(nextIds: string[]) {
@@ -307,30 +297,37 @@ export function LeadMagnetsList({
       )}
 
       {view === "list" && !isEmptyCollection && !isEmptyFiltered && (
-        <div className="flex flex-col gap-3">
+        <SortableList
+          items={filtered.map((magnet) => magnet.id)}
+          disabled={Boolean(search || statusFilter !== "all")}
+          onReorder={saveOrder}
+        >
           {filtered.map((magnet) => (
-            <MagnetRow
+            <SortableItem
               key={magnet.id}
-              magnet={magnet}
-              selected={selected.has(magnet.id)}
-              onToggleSelected={() => toggleSelected(magnet.id)}
-              draggable={!search && statusFilter === "all"}
-              dragging={draggingId === magnet.id}
-              onDragStart={() => setDraggingId(magnet.id)}
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={() => handleDrop(magnet.id)}
-              onDragEnd={() => setDraggingId(null)}
-              confirmingDelete={deletingId === magnet.id}
-              onAskDelete={() => setDeletingId(magnet.id)}
-              onCancelDelete={() => setDeletingId(null)}
-              onConfirmDelete={() => handleDelete(magnet.id, magnet.title)}
-              onEdit={() => setEditMagnetId(magnet.id)}
-              onToggleActive={() => handleToggle(magnet.id, magnet.title, !magnet.is_active)}
-              onMoveUp={() => handleMove(magnet.id, "up")}
-              onMoveDown={() => handleMove(magnet.id, "down")}
-            />
+              id={magnet.id}
+              disabled={Boolean(search || statusFilter !== "all")}
+            >
+              {(sortable) => (
+                <MagnetRow
+                  magnet={magnet}
+                  selected={selected.has(magnet.id)}
+                  onToggleSelected={() => toggleSelected(magnet.id)}
+                  draggable={!search && statusFilter === "all"}
+                  sortable={sortable}
+                  confirmingDelete={deletingId === magnet.id}
+                  onAskDelete={() => setDeletingId(magnet.id)}
+                  onCancelDelete={() => setDeletingId(null)}
+                  onConfirmDelete={() => handleDelete(magnet.id, magnet.title)}
+                  onEdit={() => setEditMagnetId(magnet.id)}
+                  onToggleActive={() => handleToggle(magnet.id, magnet.title, !magnet.is_active)}
+                  onMoveUp={() => handleMove(magnet.id, "up")}
+                  onMoveDown={() => handleMove(magnet.id, "down")}
+                />
+              )}
+            </SortableItem>
           ))}
-        </div>
+        </SortableList>
       )}
 
       {(isEmptyCollection || isEmptyFiltered) && (
@@ -481,11 +478,7 @@ function MagnetRow({
   selected,
   onToggleSelected,
   draggable,
-  dragging,
-  onDragStart,
-  onDragOver,
-  onDrop,
-  onDragEnd,
+  sortable,
   confirmingDelete,
   onAskDelete,
   onCancelDelete,
@@ -499,11 +492,7 @@ function MagnetRow({
   selected: boolean;
   onToggleSelected: () => void;
   draggable: boolean;
-  dragging: boolean;
-  onDragStart: () => void;
-  onDragOver: (event: React.DragEvent) => void;
-  onDrop: () => void;
-  onDragEnd: () => void;
+  sortable: SortableItemRenderProps;
   confirmingDelete: boolean;
   onAskDelete: () => void;
   onCancelDelete: () => void;
@@ -515,21 +504,22 @@ function MagnetRow({
 }) {
   return (
     <div
-      draggable={draggable}
-      onDragStart={onDragStart}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onDragEnd={onDragEnd}
+      ref={sortable.setNodeRef}
+      style={sortable.style}
       className={`flex flex-wrap items-center gap-3 rounded-[24px] border-[1.5px] border-[var(--line)] bg-white p-3 pr-4.5 transition-[box-shadow,border-color,opacity] hover:border-[var(--secondary-border)] ${
-        dragging ? "opacity-40" : ""
+        sortable.isDragging ? "opacity-60 shadow-lg" : ""
       }`}
     >
       <SelectBox checked={selected} label={`Select ${magnet.title}`} onChange={onToggleSelected} />
 
       {draggable && (
-        <span className="hidden h-8 w-5 shrink-0 cursor-grab items-center justify-center text-[#B9B4C7] active:cursor-grabbing sm:flex" aria-hidden="true">
+        <button
+          {...sortable.handleProps}
+          aria-label={`Reorder ${magnet.title}`}
+          className="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[#B9B4C7] hover:text-[var(--ink)] active:cursor-grabbing"
+        >
           <GripIcon className="h-4 w-4" />
-        </span>
+        </button>
       )}
 
       <Tile id={magnet.id} coverUrl={magnet.cover_url} className="h-[60px] w-[60px] rounded-[18px]" />
