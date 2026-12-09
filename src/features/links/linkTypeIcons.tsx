@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import {
   DocumentIcon,
   GlobeIcon,
@@ -9,7 +10,7 @@ import {
 } from "@/components/icons";
 import type { LinkIconKey, LinkType, ProfileLink } from "@/types";
 
-export const LINK_TYPE_ICONS: Record<LinkType, typeof GlobeIcon> = {
+export const LINK_TYPE_ICONS: Record<LinkType, ComponentType<{ className?: string }>> = {
   website: GlobeIcon,
   youtube: YoutubeIcon,
   blog: DocumentIcon,
@@ -24,7 +25,7 @@ export const LINK_TYPE_COLORS: Partial<Record<LinkType, string>> = {
 };
 
 /** Selectable display icons, independent of `link_type` (the "Icon" picker on the link form). */
-export const ICON_OPTIONS: { value: LinkIconKey; label: string; icon: typeof GlobeIcon }[] = [
+export const ICON_OPTIONS: { value: LinkIconKey; label: string; icon: ComponentType<{ className?: string }> }[] = [
   { value: "link", label: "Link", icon: LinkIcon },
   { value: "youtube", label: "YouTube", icon: YoutubeIcon },
   { value: "instagram", label: "Instagram", icon: InstagramIcon },
@@ -32,7 +33,7 @@ export const ICON_OPTIONS: { value: LinkIconKey; label: string; icon: typeof Glo
   { value: "mail", label: "Email", icon: MailIcon },
 ];
 
-const ICON_KEY_COMPONENTS: Record<LinkIconKey, typeof GlobeIcon> = {
+const ICON_KEY_COMPONENTS: Record<LinkIconKey, ComponentType<{ className?: string }>> = {
   link: LinkIcon,
   youtube: YoutubeIcon,
   instagram: InstagramIcon,
@@ -59,7 +60,7 @@ const LINK_TYPE_ACCENTS: Partial<Record<LinkType, string>> = {
 
 export interface LinkVisual {
   customImageUrl: string | null;
-  Icon: typeof GlobeIcon;
+  Icon: ComponentType<{ className?: string }>;
   /** Saturated fill — white glyph on top (dashboard rows). */
   background: string;
   /** Pale wash of the accent — colored glyph on top (public page + preview). */

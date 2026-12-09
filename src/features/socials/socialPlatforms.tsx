@@ -1,6 +1,6 @@
+import type { ComponentType } from "react";
 import {
   FacebookIcon,
-  GlobeIcon,
   InstagramIcon,
   LinkedInIcon,
   MailIcon,
@@ -27,7 +27,7 @@ export const SOCIAL_PLATFORM_META: Record<
   SocialPlatform,
   {
     label: string;
-    icon: typeof GlobeIcon;
+    icon: ComponentType<{ className?: string }>;
     background: string;
     /** Glyph color on the public page; defaults to white for filled badges. */
     foreground?: string;
