@@ -1,9 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { checkLinkPlanFeatures, checkPlanLimit } from "@/lib/billing/limits";
-import { isHttpUrl } from "@/lib/validation/fields";
+import {
+  formBoolean,
+  httpUrlSchema,
+  optionalHttpUrlSchema,
+  optionalNullableText,
+  parseFormData,
+  requiredText,
+} from "@/lib/validation/zod";
 import type { LinkIconKey, LinkType, Profile } from "@/types";
 import type { LinkFormInitialValues } from "@/features/links/components/LinkForm";
 
@@ -12,61 +20,33 @@ export type LinkFormState =
   | { ok: true }
   | undefined;
 
-const LINK_TYPES: LinkType[] = ["website", "youtube", "blog", "product", "custom"];
-const ICON_KEYS: LinkIconKey[] = ["link", "youtube", "instagram", "globe", "mail", "custom"];
+const LINK_TYPES = ["website", "youtube", "blog", "product", "custom"] as const satisfies readonly LinkType[];
+const ICON_KEYS = ["link", "youtube", "instagram", "globe", "mail", "custom"] as const satisfies readonly LinkIconKey[];
 
-interface LinkFields {
-  title: string;
-  subtitle: string | null;
-  url: string;
-  link_type: LinkType;
-  icon: LinkIconKey | null;
-  custom_icon_url: string | null;
-  is_active: boolean;
-  is_featured: boolean;
-}
+const linkFieldsSchema = z
+  .object({
+    title: requiredText("Title is required."),
+    subtitle: optionalNullableText,
+    url: httpUrlSchema("URL must be a valid http:// or https:// link."),
+    link_type: z.enum(LINK_TYPES).catch("custom"),
+    icon: z.enum(ICON_KEYS).nullable().catch(null),
+    custom_icon_url: optionalHttpUrlSchema("Custom icon must be an uploaded image."),
+    is_active: formBoolean,
+    is_featured: formBoolean,
+  })
+  .transform((data) => ({
+    ...data,
+    custom_icon_url: data.icon === "custom" ? data.custom_icon_url : null,
+  }));
+
+type LinkFields = z.output<typeof linkFieldsSchema>;
 
 function readLinkFields(
   formData: FormData
 ): { ok: true; fields: LinkFields } | { ok: false; error: string } {
-  const title = String(formData.get("title") ?? "").trim();
-  const subtitle = String(formData.get("subtitle") ?? "").trim();
-  const url = String(formData.get("url") ?? "").trim();
-  const linkTypeRaw = String(formData.get("link_type") ?? "custom");
-  const iconRaw = String(formData.get("icon") ?? "");
-  const customIconUrl = String(formData.get("custom_icon_url") ?? "").trim();
-
-  if (!title) {
-    return { ok: false, error: "Title is required." };
-  }
-
-  if (!isHttpUrl(url)) {
-    return { ok: false, error: "URL must be a valid http:// or https:// link." };
-  }
-
-  if (customIconUrl && !isHttpUrl(customIconUrl)) {
-    return { ok: false, error: "Custom icon must be an uploaded image." };
-  }
-
-  const linkType = LINK_TYPES.includes(linkTypeRaw as LinkType)
-    ? (linkTypeRaw as LinkType)
-    : "custom";
-
-  const icon = ICON_KEYS.includes(iconRaw as LinkIconKey) ? (iconRaw as LinkIconKey) : null;
-
-  return {
-    ok: true,
-    fields: {
-      title,
-      subtitle: subtitle || null,
-      url,
-      link_type: linkType,
-      icon,
-      custom_icon_url: icon === "custom" && customIconUrl ? customIconUrl : null,
-      is_active: formData.get("is_active") === "on",
-      is_featured: formData.get("is_featured") === "on",
-    },
-  };
+  const parsed = parseFormData(linkFieldsSchema, formData);
+  if (!parsed.ok) return parsed;
+  return { ok: true, fields: parsed.data };
 }
 
 async function createLinkCore(formData: FormData): Promise<LinkFormState> {

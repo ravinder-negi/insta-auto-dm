@@ -1,9 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { checkPlanLimit } from "@/lib/billing/limits";
-import { isHttpUrl } from "@/lib/validation/fields";
+import {
+  formBoolean,
+  httpUrlSchema,
+  optionalHttpUrlSchema,
+  optionalNullableText,
+  parseFormData,
+  requiredText,
+} from "@/lib/validation/zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { LeadMagnetFormInitialValues } from "@/features/lead-magnets/components/LeadMagnetForm";
 
@@ -12,54 +20,29 @@ export type LeadMagnetFormState =
   | { ok: true }
   | undefined;
 
+const optionalShortLabel = optionalNullableText.transform((v) =>
+  v ? v.slice(0, 40) : null
+);
 
-interface LeadMagnetFields {
-  title: string;
-  description: string | null;
-  cover_url: string | null;
-  badge_label: string | null;
-  cta_label: string | null;
-  file_url: string;
-  file_name: string | null;
-  is_active: boolean;
-}
+const leadMagnetFieldsSchema = z.object({
+  title: requiredText("Title is required."),
+  description: optionalNullableText,
+  cover_url: optionalHttpUrlSchema("Cover image must be a valid uploaded image."),
+  badge_label: optionalShortLabel,
+  cta_label: optionalShortLabel,
+  file_url: httpUrlSchema("Upload a file before saving."),
+  file_name: optionalNullableText,
+  is_active: formBoolean,
+});
+
+type LeadMagnetFields = z.output<typeof leadMagnetFieldsSchema>;
 
 function readLeadMagnetFields(
   formData: FormData
 ): { ok: true; fields: LeadMagnetFields } | { ok: false; error: string } {
-  const title = String(formData.get("title") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim();
-  const coverUrl = String(formData.get("cover_url") ?? "").trim();
-  const badgeLabel = String(formData.get("badge_label") ?? "").trim().slice(0, 40);
-  const ctaLabel = String(formData.get("cta_label") ?? "").trim().slice(0, 40);
-  const fileUrl = String(formData.get("file_url") ?? "").trim();
-  const fileName = String(formData.get("file_name") ?? "").trim();
-
-  if (!title) {
-    return { ok: false, error: "Title is required." };
-  }
-
-  if (coverUrl && !isHttpUrl(coverUrl)) {
-    return { ok: false, error: "Cover image must be a valid uploaded image." };
-  }
-
-  if (!isHttpUrl(fileUrl)) {
-    return { ok: false, error: "Upload a file before saving." };
-  }
-
-  return {
-    ok: true,
-    fields: {
-      title,
-      description: description || null,
-      cover_url: coverUrl || null,
-      badge_label: badgeLabel || null,
-      cta_label: ctaLabel || null,
-      file_url: fileUrl,
-      file_name: fileName || null,
-      is_active: formData.get("is_active") === "on",
-    },
-  };
+  const parsed = parseFormData(leadMagnetFieldsSchema, formData);
+  if (!parsed.ok) return parsed;
+  return { ok: true, fields: parsed.data };
 }
 
 async function createLeadMagnetCore(formData: FormData): Promise<LeadMagnetFormState> {

@@ -1,37 +1,35 @@
 "use server";
 
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { parseFormData, requiredText } from "@/lib/validation/zod";
 
 export type ContactMessageState = { error: string } | { success: true } | undefined;
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const contactMessageSchema = z.object({
+  name: requiredText("Enter your name."),
+  email: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").trim().toLowerCase())
+    .pipe(z.email({ error: "Enter a valid email address." })),
+  phone: requiredText("Enter your phone number."),
+  message: requiredText("Tell us a bit about what you need."),
+});
 
 export async function submitContactMessage(
   _prevState: ContactMessageState,
   formData: FormData
 ): Promise<ContactMessageState> {
-  const name = String(formData.get("name") ?? "").trim();
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
-  const phone = String(formData.get("phone") ?? "").trim();
-  const message = String(formData.get("message") ?? "").trim();
-
-  if (!name) {
-    return { error: "Enter your name." };
-  }
-  if (!EMAIL_PATTERN.test(email)) {
-    return { error: "Enter a valid email address." };
-  }
-  if (!phone) {
-    return { error: "Enter your phone number." };
-  }
-  if (!message) {
-    return { error: "Tell us a bit about what you need." };
+  const parsed = parseFormData(contactMessageSchema, formData);
+  if (!parsed.ok) {
+    return { error: parsed.error };
   }
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("contact_messages")
-    .insert({ name, email, phone, message });
+    .insert(parsed.data);
 
   if (error) {
     return { error: "Something went wrong. Try again." };

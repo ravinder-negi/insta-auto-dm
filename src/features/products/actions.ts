@@ -1,9 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { checkPlanLimit, checkProductPlanFeatures } from "@/lib/billing/limits";
 import { isHttpUrl } from "@/lib/validation/fields";
+import {
+  formBoolean,
+  optionalHttpUrlSchema,
+  optionalNullableText,
+  parseFormData,
+  requiredText,
+} from "@/lib/validation/zod";
 import { CURRENCIES } from "./currencies";
 import type { ProductFormInitialValues } from "@/features/products/components/ProductForm";
 
@@ -11,7 +19,6 @@ export type ProductFormState =
   | { error: string; code?: "PLAN_LIMIT_REACHED" }
   | { ok: true }
   | undefined;
-
 
 interface ProductFields {
   name: string;
@@ -28,30 +35,64 @@ interface ProductFields {
   is_sold_out: boolean;
 }
 
+function optionalPriceSchema(message: string) {
+  return z
+    .string()
+    .optional()
+    .transform((v) => {
+      const trimmed = (v ?? "").trim();
+      return trimmed ? Number(trimmed) : null;
+    })
+    .refine((v) => v === null || (Number.isFinite(v) && v >= 0), { message })
+    .transform((v) => (v === null ? null : Math.round(v * 100) / 100));
+}
+
+const productFieldsSchema = z
+  .object({
+    name: requiredText("Product name is required."),
+    description: optionalNullableText,
+    image_url: optionalHttpUrlSchema("Product image must be an uploaded image."),
+    image_urls: z.string().optional().transform((v) => (v ?? "").trim()),
+    product_url: optionalHttpUrlSchema("Product URL must be a valid http:// or https:// link."),
+    cta_label: optionalNullableText.transform((v) => (v ? v.slice(0, 40) : null)),
+    price: optionalPriceSchema("Price must be a number of 0 or more."),
+    compare_at_price: optionalPriceSchema("Original price must be a number of 0 or more."),
+    currency: z
+      .string()
+      .optional()
+      .transform((v) => {
+        const upper = (v ?? "INR").trim().toUpperCase();
+        return (CURRENCIES as readonly string[]).includes(upper) ? upper : "INR";
+      }),
+    is_featured: formBoolean,
+    is_active: formBoolean,
+    is_sold_out: formBoolean,
+  })
+  .superRefine((data, ctx) => {
+    if (data.compare_at_price !== null) {
+      if (data.price === null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["compare_at_price"],
+          message: "Enter a price when setting an original price.",
+        });
+      } else if (data.compare_at_price <= data.price) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["compare_at_price"],
+          message: "Original price must be higher than the sale price.",
+        });
+      }
+    }
+  });
+
 function readProductFields(
   formData: FormData
 ): { ok: true; fields: ProductFields } | { ok: false; error: string } {
-  const name = String(formData.get("name") ?? "").trim();
-  const description = String(formData.get("description") ?? "").trim();
-  const imageUrl = String(formData.get("image_url") ?? "").trim();
-  const imageUrlsRaw = String(formData.get("image_urls") ?? "").trim();
-  const productUrl = String(formData.get("product_url") ?? "").trim();
-  const ctaLabel = String(formData.get("cta_label") ?? "").trim().slice(0, 40);
-  const priceRaw = String(formData.get("price") ?? "").trim();
-  const compareAtPriceRaw = String(formData.get("compare_at_price") ?? "").trim();
-  const currencyRaw = String(formData.get("currency") ?? "INR").trim().toUpperCase();
+  const parsed = parseFormData(productFieldsSchema, formData);
+  if (!parsed.ok) return parsed;
 
-  if (!name) {
-    return { ok: false, error: "Product name is required." };
-  }
-
-  if (productUrl && !isHttpUrl(productUrl)) {
-    return { ok: false, error: "Product URL must be a valid http:// or https:// link." };
-  }
-
-  if (imageUrl && !isHttpUrl(imageUrl)) {
-    return { ok: false, error: "Product image must be an uploaded image." };
-  }
+  const { image_url: imageUrl, image_urls: imageUrlsRaw, ...rest } = parsed.data;
 
   let imageUrls: string[] = [];
   if (imageUrlsRaw) {
@@ -78,50 +119,12 @@ function readProductFields(
   }
   imageUrls = imageUrls.slice(0, 5);
 
-  let price: number | null = null;
-  if (priceRaw) {
-    price = Number(priceRaw);
-    if (!Number.isFinite(price) || price < 0) {
-      return { ok: false, error: "Price must be a number of 0 or more." };
-    }
-    price = Math.round(price * 100) / 100;
-  }
-
-  let compareAtPrice: number | null = null;
-  if (compareAtPriceRaw) {
-    compareAtPrice = Number(compareAtPriceRaw);
-    if (!Number.isFinite(compareAtPrice) || compareAtPrice < 0) {
-      return { ok: false, error: "Original price must be a number of 0 or more." };
-    }
-    compareAtPrice = Math.round(compareAtPrice * 100) / 100;
-
-    if (price === null) {
-      return { ok: false, error: "Enter a price when setting an original price." };
-    }
-    if (compareAtPrice <= price) {
-      return { ok: false, error: "Original price must be higher than the sale price." };
-    }
-  }
-
-  const currency = (CURRENCIES as readonly string[]).includes(currencyRaw)
-    ? currencyRaw
-    : "INR";
-
   return {
     ok: true,
     fields: {
-      name,
-      description: description || null,
+      ...rest,
       image_url: imageUrls[0] ?? null,
       image_urls: imageUrls,
-      product_url: productUrl || null,
-      cta_label: ctaLabel || null,
-      price,
-      compare_at_price: compareAtPrice,
-      currency,
-      is_featured: formData.get("is_featured") === "on",
-      is_active: formData.get("is_active") === "on",
-      is_sold_out: formData.get("is_sold_out") === "on",
     },
   };
 }

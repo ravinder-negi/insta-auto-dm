@@ -1,9 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { checkPlanLimit } from "@/lib/billing/limits";
-import { isHttpUrl } from "@/lib/validation/fields";
+import {
+  formBoolean,
+  optionalHttpUrlSchema,
+  parseFormData,
+} from "@/lib/validation/zod";
 
 export type ProfileFormState = { error: string } | { success: true } | undefined;
 
@@ -29,38 +34,53 @@ const RESERVED_USERNAMES = new Set([
   "www",
 ]);
 
+const profileSchema = z
+  .object({
+    username: z
+      .string()
+      .optional()
+      .transform((v) => (v ?? "").trim().toLowerCase())
+      .refine((v) => v.length > 0 && USERNAME_PATTERN.test(v), {
+        message:
+          "Username must be 3-30 characters: lowercase letters, numbers, underscores, or hyphens.",
+      })
+      .refine((v) => !RESERVED_USERNAMES.has(v), {
+        message: "That username is reserved.",
+      }),
+    display_name: z
+      .string()
+      .optional()
+      .transform((v) => (v ?? "").trim()),
+    bio: z
+      .string()
+      .optional()
+      .transform((v) => (v ?? "").trim())
+      .refine((v) => v.length <= 280, {
+        message: "Bio must be 280 characters or fewer.",
+      }),
+    avatar_url: optionalHttpUrlSchema("Profile photo must be an uploaded image."),
+    is_published: formBoolean,
+  })
+  .refine((data) => !data.is_published || data.display_name.length > 0, {
+    message: "Add a display name before publishing your profile.",
+  });
+
 export async function updateProfile(
   _prevState: ProfileFormState,
   formData: FormData
 ): Promise<ProfileFormState> {
-  const usernameRaw = String(formData.get("username") ?? "").trim().toLowerCase();
-  const displayName = String(formData.get("display_name") ?? "").trim();
-  const bio = String(formData.get("bio") ?? "").trim();
-  const avatarUrl = String(formData.get("avatar_url") ?? "").trim();
-  const isPublished = formData.get("is_published") === "on";
-
-  if (!usernameRaw || !USERNAME_PATTERN.test(usernameRaw)) {
-    return {
-      error:
-        "Username must be 3-30 characters: lowercase letters, numbers, underscores, or hyphens.",
-    };
+  const parsed = parseFormData(profileSchema, formData);
+  if (!parsed.ok) {
+    return { error: parsed.error };
   }
 
-  if (RESERVED_USERNAMES.has(usernameRaw)) {
-    return { error: "That username is reserved." };
-  }
-
-  if (bio.length > 280) {
-    return { error: "Bio must be 280 characters or fewer." };
-  }
-
-  if (avatarUrl && !isHttpUrl(avatarUrl)) {
-    return { error: "Profile photo must be an uploaded image." };
-  }
-
-  if (isPublished && !displayName) {
-    return { error: "Add a display name before publishing your profile." };
-  }
+  const {
+    username: usernameRaw,
+    display_name: displayName,
+    bio,
+    avatar_url: avatarUrl,
+    is_published: isPublished,
+  } = parsed.data;
 
   const supabase = await createClient();
   const {

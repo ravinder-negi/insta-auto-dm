@@ -1,16 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { LinkClickTargetType } from "@/types";
 
-const TARGET_TYPES: LinkClickTargetType[] = [
+const TARGET_TYPES = [
   "profile_link",
   "lead_magnet",
   "product",
   "social",
-];
+] as const satisfies readonly LinkClickTargetType[];
 
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const trackClickSchema = z.object({
+  profileId: z.uuid(),
+  targetType: z.enum(TARGET_TYPES),
+  targetId: z.uuid(),
+});
 
 /** Public, unauthenticated: fired via sendBeacon when a visitor clicks a
  *  link/lead-magnet/product/social on a public profile. RLS
@@ -25,18 +29,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid body." }, { status: 400 });
   }
 
-  const { profileId, targetType, targetId } = (body ?? {}) as Record<string, unknown>;
-
-  if (
-    typeof profileId !== "string" ||
-    !UUID_PATTERN.test(profileId) ||
-    typeof targetId !== "string" ||
-    !UUID_PATTERN.test(targetId) ||
-    typeof targetType !== "string" ||
-    !TARGET_TYPES.includes(targetType as LinkClickTargetType)
-  ) {
+  const parsed = trackClickSchema.safeParse(body);
+  if (!parsed.success) {
     return NextResponse.json({ error: "Invalid payload." }, { status: 400 });
   }
+
+  const { profileId, targetType, targetId } = parsed.data;
 
   const supabase = await createClient();
   // RLS silently rejects clicks against an inactive/unpublished target

@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { checkPlanLimit, checkThemePlanFeatures } from "@/lib/billing/limits";
 import { normalizeHexColor } from "@/lib/validation/fields";
+import { parseFormData } from "@/lib/validation/zod";
 import type { ThemeButtonStyle, ThemeFont, ThemeLayout, ThemeTemplate } from "@/types";
 
 export type ThemeFormState =
@@ -11,37 +13,40 @@ export type ThemeFormState =
   | { success: true }
   | undefined;
 
-const THEME_FONTS: ThemeFont[] = ["sans", "serif", "mono"];
-const THEME_BUTTON_STYLES: ThemeButtonStyle[] = ["pill", "rounded", "square"];
-const THEME_LAYOUTS: ThemeLayout[] = ["center", "left"];
-const THEME_TEMPLATES: ThemeTemplate[] = ["original", "centered", "noir"];
+const THEME_FONTS = ["sans", "serif", "mono"] as const satisfies readonly ThemeFont[];
+const THEME_BUTTON_STYLES = ["pill", "rounded", "square"] as const satisfies readonly ThemeButtonStyle[];
+const THEME_LAYOUTS = ["center", "left"] as const satisfies readonly ThemeLayout[];
+const THEME_TEMPLATES = ["original", "centered", "noir"] as const satisfies readonly ThemeTemplate[];
+
+const themeSchema = z.object({
+  theme_font: z.enum(THEME_FONTS, { error: "Invalid font." }),
+  theme_button_style: z.enum(THEME_BUTTON_STYLES, { error: "Invalid button style." }),
+  theme_layout: z.enum(THEME_LAYOUTS, { error: "Invalid layout." }),
+  theme_template: z.enum(THEME_TEMPLATES, { error: "Invalid template." }),
+  brand_color: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? "").trim())
+    .refine((v) => v === "" || normalizeHexColor(v) !== null, {
+      message: "Brand color must be a hex value like #6366f1.",
+    })
+    .transform((v) => (v ? normalizeHexColor(v) : null)),
+});
 
 export async function updateTheme(
   _prevState: ThemeFormState,
   formData: FormData
 ): Promise<ThemeFormState> {
-  const themeFont = String(formData.get("theme_font") ?? "");
-  const themeButtonStyle = String(formData.get("theme_button_style") ?? "");
-  const themeLayout = String(formData.get("theme_layout") ?? "");
-  const themeTemplate = String(formData.get("theme_template") ?? "");
-  const brandColor = String(formData.get("brand_color") ?? "").trim();
+  const parsed = parseFormData(themeSchema, formData);
+  if (!parsed.ok) return { error: parsed.error };
 
-  if (!THEME_FONTS.includes(themeFont as ThemeFont)) {
-    return { error: "Invalid font." };
-  }
-  if (!THEME_BUTTON_STYLES.includes(themeButtonStyle as ThemeButtonStyle)) {
-    return { error: "Invalid button style." };
-  }
-  if (!THEME_LAYOUTS.includes(themeLayout as ThemeLayout)) {
-    return { error: "Invalid layout." };
-  }
-  if (!THEME_TEMPLATES.includes(themeTemplate as ThemeTemplate)) {
-    return { error: "Invalid template." };
-  }
-  const normalizedBrandColor = brandColor ? normalizeHexColor(brandColor) : null;
-  if (brandColor && !normalizedBrandColor) {
-    return { error: "Brand color must be a hex value like #6366f1." };
-  }
+  const {
+    theme_font: themeFont,
+    theme_button_style: themeButtonStyle,
+    theme_layout: themeLayout,
+    theme_template: themeTemplate,
+    brand_color: normalizedBrandColor,
+  } = parsed.data;
 
   const supabase = await createClient();
   const {
