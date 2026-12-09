@@ -417,6 +417,7 @@ export interface PlanLimits {
   max_socials: number | null;
   max_lead_magnets: number | null;
   max_products: number | null;
+  max_posts: number | null;
   allow_accounts: boolean;
   allow_post_insights: boolean;
   allow_rules: boolean;
@@ -446,6 +447,7 @@ export interface PlanLimits {
   allow_flow_followups: boolean;
   allow_flow_public_reply: boolean;
   allow_broadcasts: boolean;
+  allow_posts: boolean;
   allow_profile: boolean;
   allow_links: boolean;
   allow_link_custom_icon: boolean;

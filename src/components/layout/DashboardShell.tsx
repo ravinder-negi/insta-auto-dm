@@ -68,6 +68,7 @@ type GatedFeatureKey =
   | "allow_rules"
   | "allow_flows"
   | "allow_broadcasts"
+  | "allow_posts"
   | "allow_profile"
   | "allow_links"
   | "allow_socials"
@@ -120,6 +121,7 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/dashboard/posts",
         label: "Posts",
         icon: ImageIcon,
+        featureKey: "allow_posts",
       },
     ],
   },

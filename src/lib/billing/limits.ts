@@ -9,6 +9,7 @@ export type PlanResource =
   | "rules"
   | "flows"
   | "broadcasts"
+  | "posts"
   | "profile"
   | "links"
   | "socials"
@@ -209,6 +210,40 @@ export async function checkPlanLimit(
         return blocked(
           currentPlan.name,
           `You've reached your monthly limit of ${limits.max_monthly_dms.toLocaleString()} DMs (${used.toLocaleString()} sent this month).`
+        );
+      }
+      return { allowed: true };
+    }
+
+    case "posts": {
+      if (limits.allow_posts === false) {
+        return blocked(
+          currentPlan.name,
+          `Instagram posts & scheduling are not included in the ${currentPlan.name} plan.`
+        );
+      }
+      if (options?.featureOnly) {
+        return { allowed: true };
+      }
+      if (limits.max_posts === null || limits.max_posts === undefined) {
+        return { allowed: true };
+      }
+      const accountIds = await getOwnedAccountIds(userId);
+      const count =
+        accountIds.length > 0
+          ? ((
+              await admin
+                .from("scheduled_posts")
+                .select("id", { count: "exact", head: true })
+                .in("instagram_account_id", accountIds)
+            ).count ?? 0)
+          : 0;
+      if (count >= limits.max_posts) {
+        return blocked(
+          currentPlan.name,
+          `Your ${currentPlan.name} plan allows up to ${limits.max_posts} Instagram ${
+            limits.max_posts === 1 ? "post" : "posts"
+          }.`
         );
       }
       return { allowed: true };

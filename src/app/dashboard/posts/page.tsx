@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
+import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { AutomationHero } from "@/components/ui/AutomationHero";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { primaryButtonClass } from "@/components/ui/styles";
@@ -12,6 +13,13 @@ import {
 import type { PostMediaItem, PostStatus, PostType, PostUserTag } from "@/types";
 
 export default async function PostsPage() {
+  const { gate } = await checkPageFeatureAccess("allow_posts", {
+    featureName: "Instagram Posts",
+    description:
+      "Publish and schedule Instagram posts, reels, stories, and carousels.",
+  });
+  if (gate) return gate;
+
   const supabase = await createClient();
 
   const [{ data: postsData }, { data: accountsData }] = await Promise.all([

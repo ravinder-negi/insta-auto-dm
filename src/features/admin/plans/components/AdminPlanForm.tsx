@@ -8,6 +8,7 @@ import {
   BoltIcon,
   CheckIcon,
   GiftIcon,
+  ImageIcon,
   LayersIcon,
   LinkIcon,
   LockIcon,
@@ -31,6 +32,7 @@ type PlanFormTab =
   | "rules"
   | "flows"
   | "broadcasts"
+  | "posts"
   | "link-in-bio";
 
 type QuotaKey =
@@ -46,7 +48,8 @@ type QuotaKey =
   | "max_links"
   | "max_socials"
   | "max_lead_magnets"
-  | "max_products";
+  | "max_products"
+  | "max_posts";
 
 type ReplySlotKey = "max_rule_public_replies" | "max_flow_public_replies";
 
@@ -351,6 +354,18 @@ const AUTOMATION_SECTIONS: SectionConfig[] = [
     hint: "Send bulk DMs to users inside your 24-hour messaging window.",
     icon: SendIcon,
   },
+  {
+    id: "posts",
+    key: "allow_posts",
+    label: "Posts",
+    hint: "Publish and schedule Instagram posts, reels, stories, and carousels.",
+    icon: ImageIcon,
+    quota: {
+      key: "max_posts",
+      label: "Max posts",
+      defaultValue: 10,
+    },
+  },
 ];
 
 const LINK_IN_BIO_SECTIONS: SectionConfig[] = [
@@ -546,6 +561,13 @@ function buildSuggestedBullets(limits: PlanLimits): string[] {
     }
   }
   if (limits.allow_broadcasts) bullets.push("Broadcast DMs");
+  if (limits.allow_posts) {
+    bullets.push(
+      limits.max_posts === null
+        ? "Unlimited Instagram posts & scheduling"
+        : `Up to ${limits.max_posts} scheduled Instagram ${limits.max_posts === 1 ? "post" : "posts"}`
+    );
+  }
   if (limits.allow_lead_magnets || limits.allow_products) {
     const parts = [
       limits.allow_lead_magnets
@@ -1181,6 +1203,7 @@ export function AdminPlanForm({
   const rulesSection = AUTOMATION_SECTIONS.find((s) => s.id === "rules")!;
   const flowsSection = AUTOMATION_SECTIONS.find((s) => s.id === "flows")!;
   const broadcastsSection = AUTOMATION_SECTIONS.find((s) => s.id === "broadcasts")!;
+  const postsSection = AUTOMATION_SECTIONS.find((s) => s.id === "posts")!;
 
   const tabs: {
     id: PlanFormTab;
@@ -1213,6 +1236,12 @@ export function AdminPlanForm({
       label: "Broadcasts",
       icon: SendIcon,
       enabledDot: Boolean(limits.allow_broadcasts),
+    },
+    {
+      id: "posts",
+      label: "Posts",
+      icon: ImageIcon,
+      enabledDot: Boolean(limits.allow_posts),
     },
     {
       id: "link-in-bio",
@@ -1653,6 +1682,26 @@ export function AdminPlanForm({
               </div>
               <SectionModuleCard
                 section={broadcastsSection}
+                limits={limits}
+                onToggleFeature={setFeatureFlag}
+                onToggleMany={setFeatureFlags}
+                onChangeQuota={setQuota}
+                onChangeReplySlots={setReplySlots}
+                fullSpan
+              />
+            </section>
+          )}
+
+          {activeTab === "posts" && (
+            <section className="flex flex-col gap-4 rounded-[24px] border border-[var(--line)] bg-white p-6">
+              <div>
+                <h2 className="m-0 text-base font-extrabold">Instagram Posts</h2>
+                <p className="m-0 mt-0.5 text-xs text-[var(--muted)]">
+                  Allow users to publish and schedule Instagram posts, reels, stories, and carousels.
+                </p>
+              </div>
+              <SectionModuleCard
+                section={postsSection}
                 limits={limits}
                 onToggleFeature={setFeatureFlag}
                 onToggleMany={setFeatureFlags}

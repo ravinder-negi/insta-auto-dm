@@ -18,6 +18,7 @@ export const DEFAULT_PLAN_LIMITS: PlanLimits = {
   max_socials: 3,
   max_lead_magnets: 1,
   max_products: 3,
+  max_posts: null,
   allow_accounts: true,
   allow_post_insights: false,
   allow_rules: true,
@@ -47,6 +48,7 @@ export const DEFAULT_PLAN_LIMITS: PlanLimits = {
   allow_flow_followups: false,
   allow_flow_public_reply: true,
   allow_broadcasts: false,
+  allow_posts: true,
   allow_profile: true,
   allow_links: true,
   allow_link_custom_icon: false,
@@ -93,6 +95,7 @@ export type PlanFeatureKey =
   | "allow_flow_followups"
   | "allow_flow_public_reply"
   | "allow_broadcasts"
+  | "allow_posts"
   | "allow_profile"
   | "allow_links"
   | "allow_link_custom_icon"
@@ -154,6 +157,8 @@ export function normalizePlanLimits(raw?: Partial<PlanLimits> | null): PlanLimit
         : raw.max_lead_magnets,
     max_products:
       raw?.max_products === undefined ? DEFAULT_PLAN_LIMITS.max_products : raw.max_products,
+    max_posts:
+      raw?.max_posts === undefined ? DEFAULT_PLAN_LIMITS.max_posts : raw.max_posts,
     allow_accounts: raw?.allow_accounts ?? DEFAULT_PLAN_LIMITS.allow_accounts,
     allow_post_insights: raw?.allow_post_insights ?? DEFAULT_PLAN_LIMITS.allow_post_insights,
     allow_rules: raw?.allow_rules ?? DEFAULT_PLAN_LIMITS.allow_rules,
@@ -203,6 +208,7 @@ export function normalizePlanLimits(raw?: Partial<PlanLimits> | null): PlanLimit
     allow_flow_public_reply:
       raw?.allow_flow_public_reply ?? DEFAULT_PLAN_LIMITS.allow_flow_public_reply,
     allow_broadcasts: raw?.allow_broadcasts ?? DEFAULT_PLAN_LIMITS.allow_broadcasts,
+    allow_posts: raw?.allow_posts ?? DEFAULT_PLAN_LIMITS.allow_posts,
     allow_profile: raw?.allow_profile ?? DEFAULT_PLAN_LIMITS.allow_profile,
     allow_links: raw?.allow_links ?? DEFAULT_PLAN_LIMITS.allow_links,
     allow_link_custom_icon:

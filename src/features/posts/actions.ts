@@ -5,10 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getOwnAccountTokens } from "@/lib/instagram/tokens";
 import { publishInstagramPost } from "@/lib/instagram/publish";
 import { POST_MEDIA_BUCKET } from "@/lib/storage/uploadRules";
+import { checkPlanLimit } from "@/lib/billing/limits";
 import type { PostMediaItem, PostType, PostUserTag } from "@/types";
 
 export type PostActionState =
-  | { error: string }
+  | { error: string; code?: "PLAN_LIMIT_REACHED" }
   | { ok: true; status: "published" | "scheduled" | "draft" }
   | undefined;
 
@@ -161,6 +162,13 @@ export async function createOrPublishPost(
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
 
+  const limitCheck = await checkPlanLimit(user.id, "posts", {
+    featureOnly: Boolean(postId),
+  });
+  if (!limitCheck.allowed) {
+    return { error: limitCheck.error, code: limitCheck.code };
+  }
+
   const initialStatus =
     publishMode === "now"
       ? "publishing"
@@ -300,12 +308,19 @@ export async function createOrPublishPost(
 
 export async function publishPostNow(
   postId: string
-): Promise<{ ok: true } | { error: string }> {
+): Promise<{ ok: true } | { error: string; code?: "PLAN_LIMIT_REACHED" }> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { error: "Not signed in." };
+
+  const limitCheck = await checkPlanLimit(user.id, "posts", {
+    featureOnly: Boolean(postId),
+  });
+  if (!limitCheck.allowed) {
+    return { error: limitCheck.error, code: limitCheck.code };
+  }
 
   const { data: post, error: fetchError } = await supabase
     .from("scheduled_posts")
@@ -385,7 +400,7 @@ export async function publishPostNow(
 
 export async function deleteScheduledPost(
   postId: string
-): Promise<{ ok: true } | { error: string }> {
+): Promise<{ ok: true } | { error: string; code?: "PLAN_LIMIT_REACHED" }> {
   const supabase = await createClient();
   const { data: post } = await supabase
     .from("scheduled_posts")

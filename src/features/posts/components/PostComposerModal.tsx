@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -16,6 +16,7 @@ import {
   CloseIcon,
   ImageIcon,
   LayersIcon,
+  PencilIcon,
   PlayIcon,
   PlusIcon,
   SendIcon,
@@ -24,17 +25,27 @@ import {
 } from "@/components/icons";
 import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
+import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
 import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/components/ui/styles";
 import { createOrPublishPost, type PostActionState } from "@/features/posts/actions";
+import {
+  ImageCropModal,
+  type AspectPreset,
+  type ImageCropResult,
+} from "@/features/posts/components/ImageCropModal";
 import type { PostMediaItem, PostType, PostUserTag } from "@/types";
 
 export interface PostAccountOption {
   id: string;
   handle: string;
 }
+
+type ComposerMediaItem = PostMediaItem & {
+  pendingFile?: File;
+};
 
 export interface EditablePost {
   id: string;
@@ -104,12 +115,13 @@ export function PostComposerModal({
     initialPost?.post_type ?? "image"
   );
   const [caption, setCaption] = useState(initialPost?.caption ?? "");
-  const [mediaItems, setMediaItems] = useState<PostMediaItem[]>(
+  const [mediaItems, setMediaItems] = useState<ComposerMediaItem[]>(
     initialPost?.media_items ?? []
   );
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [urlInput, setUrlInput] = useState("");
   const [coverUrl, setCoverUrl] = useState(initialPost?.cover_url ?? "");
+  const [pendingCoverFile, setPendingCoverFile] = useState<File | null>(null);
   const [shareToFeed, setShareToFeed] = useState(
     initialPost?.share_to_feed ?? true
   );
@@ -143,14 +155,58 @@ export function PostComposerModal({
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [previewSlide, setPreviewSlide] = useState(0);
+  const [lastAspectPreset, setLastAspectPreset] = useState<AspectPreset>(
+    initialPost?.post_type === "story" ? "story" : "square"
+  );
+  const [mediaAspectRatios, setMediaAspectRatios] = useState<Record<string, number>>({});
+  const [cropSession, setCropSession] = useState<
+    | {
+        mode: "queue";
+        files: File[];
+        index: number;
+        objectUrl: string;
+      }
+    | {
+        mode: "edit";
+        mediaIndex: number;
+        objectUrl: string;
+        fileName: string;
+        mimeType: string;
+        ownsObjectUrl: boolean;
+      }
+    | null
+  >(null);
+  const originalSourcesRef = useRef<
+    Map<string, { blobUrl: string; fileName: string; mimeType: string }>
+  >(new Map());
+  const sessionUploadedPathsRef = useRef<Set<string>>(new Set());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const handledStateRef = useRef<PostActionState>(undefined);
+
+  function removeStoragePaths(paths: string[]) {
+    const owned = paths.filter((p) => sessionUploadedPathsRef.current.has(p));
+    if (owned.length === 0) return;
+    for (const p of owned) sessionUploadedPathsRef.current.delete(p);
+    const supabase = createClient();
+    void supabase.storage.from(POST_MEDIA_BUCKET).remove(owned).catch(() => {});
+  }
+
+  function handleRequestClose() {
+    if (isPending || uploading) return;
+    const leftoverPaths = Array.from(sessionUploadedPathsRef.current);
+    if (leftoverPaths.length > 0) {
+      removeStoragePaths(leftoverPaths);
+    }
+    onClose();
+  }
 
   useEffect(() => {
     if (!state || state === handledStateRef.current) return;
     handledStateRef.current = state;
     if ("ok" in state && state.ok) {
+      // Keep uploaded files since the post was saved/published
+      sessionUploadedPathsRef.current.clear();
       const msg =
         state.status === "published"
           ? "Post published to Instagram."
@@ -165,11 +221,29 @@ export function PostComposerModal({
   useEffect(() => {
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !isPending) onClose();
+      if (e.key === "Escape" && !isPending && !uploading && !cropSession) {
+        const leftoverPaths = Array.from(sessionUploadedPathsRef.current);
+        if (leftoverPaths.length > 0) {
+          sessionUploadedPathsRef.current.clear();
+          const supabase = createClient();
+          void supabase.storage.from(POST_MEDIA_BUCKET).remove(leftoverPaths).catch(() => {});
+        }
+        onClose();
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, isPending, onClose]);
+  }, [open, isPending, uploading, cropSession, onClose]);
+
+  useEffect(() => {
+    const sources = originalSourcesRef.current;
+    return () => {
+      for (const entry of sources.values()) {
+        URL.revokeObjectURL(entry.blobUrl);
+      }
+      sources.clear();
+    };
+  }, []);
 
   if (!open) return null;
 
@@ -191,6 +265,11 @@ export function PostComposerModal({
   function handleTypeChange(nextType: PostType) {
     setPostType(nextType);
     setUploadError(null);
+    if (nextType === "story") {
+      setLastAspectPreset("story");
+    } else if (lastAspectPreset === "story") {
+      setLastAspectPreset("square");
+    }
     if (nextType === "image") {
       setMediaItems((prev) => prev.filter((m) => m.media_type === "image").slice(0, 1));
     } else if (nextType === "video" || nextType === "reel") {
@@ -200,98 +279,220 @@ export function PostComposerModal({
     }
   }
 
-  async function handleFileSelect(files: FileList | null) {
+  async function uploadSingleMediaFile(
+    file: File,
+    kind: "image" | "video" | "any",
+    prefix = ""
+  ): Promise<PostMediaItem | null> {
+    const prep = preparePostMediaUpload(kind, file);
+    if (!prep.ok) {
+      setUploadError(prep.error);
+      return null;
+    }
+
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setUploadError("You must be signed in to upload media.");
+      return null;
+    }
+
+    const objectPath = `${user.id}/${prefix}${Date.now()}-${crypto.randomUUID()}.${prep.ext}`;
+    const { error } = await supabase.storage
+      .from(POST_MEDIA_BUCKET)
+      .upload(objectPath, file, { contentType: prep.contentType, upsert: false });
+
+    if (error) {
+      setUploadError(error.message);
+      return null;
+    }
+
+    sessionUploadedPathsRef.current.add(objectPath);
+
+    const { data: pub } = supabase.storage
+      .from(POST_MEDIA_BUCKET)
+      .getPublicUrl(objectPath);
+
+    return {
+      url: pub.publicUrl,
+      media_type: prep.mediaType,
+      storage_path: objectPath,
+    };
+  }
+
+  function handleFileSelect(files: FileList | null) {
     if (!files || files.length === 0) return;
     setUploadError(null);
-    setUploading(true);
 
-    try {
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        setUploadError("You must be signed in to upload media.");
-        return;
+    const slotsLeft = maxItems - mediaItems.length;
+    const selected = Array.from(files).slice(0, Math.max(0, slotsLeft));
+    const imageQueue: File[] = [];
+    const stagedVideos: ComposerMediaItem[] = [];
+
+    for (const file of selected) {
+      const prep = preparePostMediaUpload(acceptKind, file);
+      if (!prep.ok) {
+        setUploadError(prep.error);
+        continue;
       }
-
-      const slotsLeft = maxItems - mediaItems.length;
-      const toUpload = Array.from(files).slice(0, Math.max(0, slotsLeft));
-      const uploaded: PostMediaItem[] = [];
-
-      for (const file of toUpload) {
-        const prep = preparePostMediaUpload(acceptKind, file);
-        if (!prep.ok) {
-          setUploadError(prep.error);
-          continue;
-        }
-
-        const objectPath = `${user.id}/${Date.now()}-${crypto.randomUUID()}.${prep.ext}`;
-        const { error } = await supabase.storage
-          .from(POST_MEDIA_BUCKET)
-          .upload(objectPath, file, { contentType: prep.contentType, upsert: false });
-
-        if (error) {
-          setUploadError(error.message);
-          continue;
-        }
-
-        const { data: pub } = supabase.storage
-          .from(POST_MEDIA_BUCKET)
-          .getPublicUrl(objectPath);
-
-        uploaded.push({
-          url: pub.publicUrl,
-          media_type: prep.mediaType,
-          storage_path: objectPath,
+      if (prep.mediaType === "image") {
+        imageQueue.push(file);
+      } else {
+        stagedVideos.push({
+          url: URL.createObjectURL(file),
+          media_type: "video",
+          pendingFile: file,
         });
       }
+    }
 
-      if (uploaded.length > 0) {
-        setMediaItems((prev) => [...prev, ...uploaded].slice(0, maxItems));
-      }
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+    if (stagedVideos.length > 0) {
+      setMediaItems((prev) => [...prev, ...stagedVideos].slice(0, maxItems));
+    }
+
+    if (imageQueue.length > 0) {
+      const firstUrl = URL.createObjectURL(imageQueue[0]);
+      setCropSession({
+        mode: "queue",
+        files: imageQueue,
+        index: 0,
+        objectUrl: firstUrl,
+      });
+    }
+
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  }
+
+  function advanceCropQueue(session: Extract<NonNullable<typeof cropSession>, { mode: "queue" }>) {
+    const nextIndex = session.index + 1;
+    if (nextIndex < session.files.length) {
+      const nextUrl = URL.createObjectURL(session.files[nextIndex]);
+      setCropSession({
+        mode: "queue",
+        files: session.files,
+        index: nextIndex,
+        objectUrl: nextUrl,
+      });
+    } else {
+      setCropSession(null);
     }
   }
 
-  async function handleCoverSelect(files: FileList | null) {
+  function handleCropConfirm(result: ImageCropResult) {
+    if (!cropSession) return;
+    setLastAspectPreset(result.aspectPreset);
+    setUploadError(null);
+
+    const previewUrl = URL.createObjectURL(result.file);
+    const stagedItem: ComposerMediaItem = {
+      url: previewUrl,
+      media_type: "image",
+      pendingFile: result.file,
+    };
+
+    setMediaAspectRatios((prev) => ({
+      ...prev,
+      [previewUrl]: result.aspectRatio,
+    }));
+
+    if (cropSession.mode === "queue") {
+      const origFile = cropSession.files[cropSession.index];
+      // Keep original objectUrl in memory so user can re-frame later without quality loss
+      originalSourcesRef.current.set(previewUrl, {
+        blobUrl: cropSession.objectUrl,
+        fileName: origFile.name,
+        mimeType: origFile.type,
+      });
+      setMediaItems((prev) => [...prev, stagedItem].slice(0, maxItems));
+      advanceCropQueue(cropSession);
+    } else {
+      const prevItem = mediaItems[cropSession.mediaIndex];
+      if (prevItem) {
+        if (prevItem.storage_path) {
+          removeStoragePaths([prevItem.storage_path]);
+        }
+        const existingOrig = originalSourcesRef.current.get(prevItem.url);
+        if (existingOrig) {
+          originalSourcesRef.current.delete(prevItem.url);
+          originalSourcesRef.current.set(previewUrl, existingOrig);
+        }
+        if (prevItem.url.startsWith("blob:") && prevItem.url !== existingOrig?.blobUrl) {
+          URL.revokeObjectURL(prevItem.url);
+        }
+      }
+      setMediaItems((prev) =>
+        prev.map((m, i) => (i === cropSession.mediaIndex ? stagedItem : m))
+      );
+      setCropSession(null);
+    }
+  }
+
+  function handleCropSkipOriginal() {
+    if (!cropSession || cropSession.mode !== "queue") return;
+    const origFile = cropSession.files[cropSession.index];
+    setUploadError(null);
+
+    const previewUrl = cropSession.objectUrl;
+    originalSourcesRef.current.set(previewUrl, {
+      blobUrl: previewUrl,
+      fileName: origFile.name,
+      mimeType: origFile.type,
+    });
+    setMediaItems((prev) =>
+      [
+        ...prev,
+        {
+          url: previewUrl,
+          media_type: "image" as const,
+          pendingFile: origFile,
+        },
+      ].slice(0, maxItems)
+    );
+    advanceCropQueue(cropSession);
+  }
+
+  function handleCropCancel() {
+    if (!cropSession) return;
+    if (cropSession.mode === "queue") {
+      URL.revokeObjectURL(cropSession.objectUrl);
+    } else if (cropSession.ownsObjectUrl) {
+      URL.revokeObjectURL(cropSession.objectUrl);
+    }
+    setCropSession(null);
+  }
+
+  function handleEditMediaCrop(index: number) {
+    const item = mediaItems[index];
+    if (!item || item.media_type !== "image") return;
+    const orig = originalSourcesRef.current.get(item.url);
+    setCropSession({
+      mode: "edit",
+      mediaIndex: index,
+      objectUrl: orig?.blobUrl ?? item.url,
+      fileName: orig?.fileName ?? "instagram-post.jpg",
+      mimeType: orig?.mimeType ?? "image/jpeg",
+      ownsObjectUrl: false,
+    });
+  }
+
+  function handleCoverSelect(files: FileList | null) {
     const file = files?.[0];
     if (!file) return;
     setUploadError(null);
-    setUploadingCover(true);
-    try {
-      const prep = preparePostMediaUpload("image", file);
-      if (!prep.ok) {
-        setUploadError(prep.error);
-        return;
-      }
-      const supabase = createClient();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        setUploadError("You must be signed in to upload media.");
-        return;
-      }
-      const objectPath = `${user.id}/cover-${Date.now()}-${crypto.randomUUID()}.${prep.ext}`;
-      const { error } = await supabase.storage
-        .from(POST_MEDIA_BUCKET)
-        .upload(objectPath, file, { contentType: prep.contentType, upsert: false });
-      if (error) {
-        setUploadError(error.message);
-        return;
-      }
-      const { data: pub } = supabase.storage
-        .from(POST_MEDIA_BUCKET)
-        .getPublicUrl(objectPath);
-      setCoverUrl(pub.publicUrl);
-      setShowCoverUrlInput(false);
-    } finally {
-      setUploadingCover(false);
-      if (coverInputRef.current) coverInputRef.current.value = "";
+    const prep = preparePostMediaUpload("image", file);
+    if (!prep.ok) {
+      setUploadError(prep.error);
+      return;
     }
+    if (coverUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(coverUrl);
+    }
+    setPendingCoverFile(file);
+    setCoverUrl(URL.createObjectURL(file));
+    setShowCoverUrlInput(false);
+    if (coverInputRef.current) coverInputRef.current.value = "";
   }
 
   function handleAddUrl() {
@@ -329,11 +530,105 @@ export function PostComposerModal({
   }
 
   function removeMediaItem(index: number) {
+    const target = mediaItems[index];
+    if (target) {
+      if (target.storage_path) {
+        removeStoragePaths([target.storage_path]);
+      }
+      const orig = originalSourcesRef.current.get(target.url);
+      if (orig) {
+        URL.revokeObjectURL(orig.blobUrl);
+        originalSourcesRef.current.delete(target.url);
+      }
+      if (target.url.startsWith("blob:") && target.url !== orig?.blobUrl) {
+        URL.revokeObjectURL(target.url);
+      }
+    }
     setMediaItems((prev) => {
       const next = prev.filter((_, i) => i !== index);
       setPreviewSlide((s) => Math.min(s, Math.max(0, next.length - 1)));
       return next;
     });
+  }
+
+  async function handleFormSubmit(e: React.FormEvent<HTMLFormElement>) {
+    const hasPendingMedia = mediaItems.some((m) => Boolean(m.pendingFile));
+    const hasPendingCover = postType === "reel" && Boolean(pendingCoverFile);
+    if (!hasPendingMedia && !hasPendingCover) return;
+
+    e.preventDefault();
+    const formEl = e.currentTarget;
+    setUploadError(null);
+    setUploading(true);
+    if (hasPendingCover) setUploadingCover(true);
+
+    try {
+      const resolvedItems: ComposerMediaItem[] = [];
+      for (const item of mediaItems) {
+        if (!item.pendingFile) {
+          resolvedItems.push(item);
+          continue;
+        }
+        const uploaded = await uploadSingleMediaFile(
+          item.pendingFile,
+          item.media_type === "video" ? "video" : "image"
+        );
+        if (!uploaded) return;
+
+        const prevRatio = mediaAspectRatios[item.url];
+        if (prevRatio) {
+          setMediaAspectRatios((prev) => ({ ...prev, [uploaded.url]: prevRatio }));
+        }
+        const orig = originalSourcesRef.current.get(item.url);
+        if (orig) {
+          originalSourcesRef.current.delete(item.url);
+          originalSourcesRef.current.set(uploaded.url, orig);
+        }
+        if (item.url.startsWith("blob:") && item.url !== orig?.blobUrl) {
+          URL.revokeObjectURL(item.url);
+        }
+        resolvedItems.push(uploaded);
+      }
+
+      let resolvedCoverUrl = coverUrl;
+      if (hasPendingCover && pendingCoverFile) {
+        const uploadedCover = await uploadSingleMediaFile(
+          pendingCoverFile,
+          "image",
+          "cover-"
+        );
+        if (!uploadedCover) return;
+        if (coverUrl.startsWith("blob:")) {
+          URL.revokeObjectURL(coverUrl);
+        }
+        resolvedCoverUrl = uploadedCover.url;
+        setCoverUrl(resolvedCoverUrl);
+        setPendingCoverFile(null);
+      }
+
+      setMediaItems(resolvedItems);
+
+      const fd = new FormData(formEl);
+      fd.set(
+        "media_items",
+        JSON.stringify(
+          resolvedItems.map((m) => ({
+            url: m.url,
+            media_type: m.media_type,
+            ...(m.storage_path ? { storage_path: m.storage_path } : {}),
+          }))
+        )
+      );
+      if (postType === "reel") {
+        fd.set("cover_url", resolvedCoverUrl);
+      }
+      startTransition(() => {
+        formAction(fd);
+      });
+    } finally {
+      setUploading(false);
+      setUploadingCover(false);
+    }
   }
 
   function moveMediaItem(index: number, direction: -1 | 1) {
@@ -384,9 +679,7 @@ export function PostComposerModal({
       <button
         type="button"
         aria-label="Close"
-        onClick={() => {
-          if (!isPending) onClose();
-        }}
+        onClick={handleRequestClose}
         className="absolute inset-0 bg-black/45 backdrop-blur-sm"
       />
 
@@ -419,8 +712,8 @@ export function PostComposerModal({
           <button
             type="button"
             aria-label="Close"
-            onClick={onClose}
-            disabled={isPending}
+            onClick={handleRequestClose}
+            disabled={isPending || uploading}
             className="flex h-8 w-8 items-center justify-center rounded-xl transition-colors hover:bg-black/5"
             style={{ color: "var(--muted)" }}
           >
@@ -433,13 +726,24 @@ export function PostComposerModal({
           <form
             id="post-composer-form"
             action={formAction}
+            onSubmit={handleFormSubmit}
             className="space-y-5 px-6 py-5"
           >
           {initialPost && (
             <input type="hidden" name="post_id" value={initialPost.id} />
           )}
           <input type="hidden" name="post_type" value={postType} />
-          <input type="hidden" name="media_items" value={JSON.stringify(mediaItems)} />
+          <input
+            type="hidden"
+            name="media_items"
+            value={JSON.stringify(
+              mediaItems.map((m) => ({
+                url: m.url,
+                media_type: m.media_type,
+                ...(m.storage_path ? { storage_path: m.storage_path } : {}),
+              }))
+            )}
+          />
           <input type="hidden" name="publish_mode" value={publishMode} />
           <input type="hidden" name="share_to_feed" value={String(shareToFeed)} />
           <input type="hidden" name="user_tags" value={JSON.stringify(userTags)} />
@@ -555,17 +859,34 @@ export function PostComposerModal({
                       {postType === "carousel" ? `#${idx + 1} · ` : ""}
                       {item.media_type}
                     </span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeMediaItem(idx);
-                      }}
-                      className="absolute top-2 right-2 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-red-600"
-                      aria-label="Remove media"
-                    >
-                      <TrashIcon className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="absolute top-2 right-2 z-10 flex items-center gap-1.5">
+                      {item.media_type === "image" && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleEditMediaCrop(idx);
+                          }}
+                          className="inline-flex h-7 items-center gap-1 rounded-full bg-black/70 px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[var(--violet)]"
+                          aria-label="Frame and adjust image"
+                          title="Frame & adjust"
+                        >
+                          <PencilIcon className="h-3 w-3" />
+                          <span>Adjust</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          removeMediaItem(idx);
+                        }}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white transition-colors hover:bg-red-600"
+                        aria-label="Remove media"
+                      >
+                        <TrashIcon className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
 
                     {postType === "carousel" && mediaItems.length > 1 && (
                       <div className="absolute inset-x-2 bottom-2 z-10 flex items-center justify-between">
@@ -966,16 +1287,7 @@ export function PostComposerModal({
           </div>
 
           {state && "error" in state && (
-            <p
-              className="rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
-              style={{
-                borderColor: "var(--danger-border)",
-                backgroundColor: "var(--danger-tint-faint)",
-                color: "var(--danger-deep)",
-              }}
-            >
-              {state.error}
-            </p>
+            <PlanLimitNotice error={state.error} code={state.code} />
           )}
           </form>
 
@@ -1017,8 +1329,18 @@ export function PostComposerModal({
                 className={`relative w-full overflow-hidden bg-black/5 ${
                   postType === "story" || postType === "reel"
                     ? "aspect-[9/14]"
-                    : "aspect-square"
+                    : currentPreviewMedia && mediaAspectRatios[currentPreviewMedia.url]
+                      ? ""
+                      : "aspect-square"
                 }`}
+                style={
+                  postType !== "story" &&
+                  postType !== "reel" &&
+                  currentPreviewMedia &&
+                  mediaAspectRatios[currentPreviewMedia.url]
+                    ? { aspectRatio: String(mediaAspectRatios[currentPreviewMedia.url]) }
+                    : undefined
+                }
               >
                 {currentPreviewMedia ? (
                   currentPreviewMedia.media_type === "video" ? (
@@ -1101,9 +1423,9 @@ export function PostComposerModal({
         >
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleRequestClose}
             className={secondaryButtonClass}
-            disabled={isPending}
+            disabled={isPending || uploading}
           >
             Cancel
           </button>
@@ -1113,19 +1435,53 @@ export function PostComposerModal({
             disabled={isPending || uploading || mediaItems.length === 0}
             className={primaryButtonClass}
           >
-            {isPending ? <Spinner className="h-4 w-4" /> : <SendIcon className="h-4 w-4" />}
-            {isPending
-              ? publishMode === "now"
-                ? "Publishing..."
-                : "Saving..."
-              : publishMode === "now"
-                ? "Publish now"
-                : publishMode === "schedule"
-                  ? "Schedule post"
-                  : "Save draft"}
+            {isPending || uploading ? (
+              <Spinner className="h-4 w-4" />
+            ) : (
+              <SendIcon className="h-4 w-4" />
+            )}
+            {uploading
+              ? "Uploading media..."
+              : isPending
+                ? publishMode === "now"
+                  ? "Publishing..."
+                  : "Saving..."
+                : publishMode === "now"
+                  ? "Publish now"
+                  : publishMode === "schedule"
+                    ? "Schedule post"
+                    : "Save draft"}
           </button>
         </div>
       </div>
+      <ImageCropModal
+        open={Boolean(cropSession)}
+        imageSrc={cropSession?.objectUrl ?? null}
+        fileName={
+          cropSession
+            ? cropSession.mode === "queue"
+              ? cropSession.files[cropSession.index]?.name ?? "instagram-post.jpg"
+              : cropSession.fileName
+            : "instagram-post.jpg"
+        }
+        mimeType={
+          cropSession
+            ? cropSession.mode === "queue"
+              ? cropSession.files[cropSession.index]?.type ?? "image/jpeg"
+              : cropSession.mimeType
+            : "image/jpeg"
+        }
+        initialPreset={lastAspectPreset}
+        queueLabel={
+          cropSession?.mode === "queue" && cropSession.files.length > 1
+            ? `${cropSession.index + 1} of ${cropSession.files.length}`
+            : undefined
+        }
+        allowOriginalSkip={cropSession?.mode === "queue"}
+        onSkipOriginal={handleCropSkipOriginal}
+        onConfirm={handleCropConfirm}
+        onCancel={handleCropCancel}
+      />
     </div>,
     document.body
   );
