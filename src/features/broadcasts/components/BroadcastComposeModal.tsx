@@ -4,6 +4,13 @@ import { useEffect, useState, useActionState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { CloseIcon, PlusIcon, SendIcon, TrashIcon, UsersIcon } from "@/components/icons";
 import { Spinner } from "@/components/ui/Spinner";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
 import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
 import { primaryButtonClass, secondaryButtonClass } from "@/components/ui/styles";
 import { createBroadcast, getAudienceCount, type BroadcastFormState } from "@/features/broadcasts/actions";
@@ -187,19 +194,22 @@ export function BroadcastComposeModal({
                 No connected accounts. Connect one first.
               </p>
             ) : (
-              <select
+              <Select
                 name="instagram_account_id"
                 value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className="rounded-xl border px-3 py-2.5 text-sm font-medium outline-none"
-                style={{ borderColor: "var(--line)", backgroundColor: "var(--background)", color: "var(--ink)" }}
+                onValueChange={setAccountId}
               >
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    @{a.handle}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="rounded-xl border-[var(--line)] bg-[var(--background)] px-3 py-2.5 text-sm font-medium text-[var(--ink)] dark:border-[var(--line)] dark:bg-[var(--background)] dark:text-[var(--ink)]">
+                  <SelectValue placeholder="Select an account" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      @{a.handle}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </div>
 

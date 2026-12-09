@@ -6,6 +6,13 @@ import { createClient } from "@/lib/supabase/client";
 import { acceptFor, prepareUpload } from "@/lib/storage/uploadRules";
 import { compressImageForUpload } from "@/lib/storage/compressImage";
 import { useToast } from "@/components/ui/Toast";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
 import { useBilling } from "@/components/billing/BillingProvider";
 import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
 import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
@@ -309,21 +316,25 @@ export function ProductForm({
           <div className="flex flex-col gap-1.5">
             <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-[120px_1fr_1fr]">
               <Field label="Currency" htmlFor="currency">
-                <div className={fieldWrapClass}>
-                  <select
+                <Select
+                  name="currency"
+                  value={currencyValue}
+                  onValueChange={setCurrencyValue}
+                >
+                  <SelectTrigger
                     id="currency"
-                    name="currency"
-                    value={currencyValue}
-                    onChange={(e) => setCurrencyValue(e.target.value)}
-                    className={`${fieldInputClass} appearance-none`}
+                    className="h-[42px] rounded-[10px] border-[var(--line)] bg-white px-3.5 text-sm font-medium text-[var(--ink)] focus:border-[var(--primary)] focus:ring-3 focus:ring-[var(--primary)]/15 dark:border-[var(--line)] dark:bg-white dark:text-[var(--ink)]"
                   >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
                     {CURRENCIES.map((code) => (
-                      <option key={code} value={code}>
+                      <SelectItem key={code} value={code}>
                         {code === "INR" ? "INR (₹)" : "USD ($)"}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
-                </div>
+                  </SelectContent>
+                </Select>
               </Field>
 
               <Field label="Selling price" htmlFor="price">

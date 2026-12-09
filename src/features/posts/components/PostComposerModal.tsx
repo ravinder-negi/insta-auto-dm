@@ -24,6 +24,14 @@ import {
   VideoCameraIcon,
 } from "@/components/icons";
 import { Spinner } from "@/components/ui/Spinner";
+import { DateTimePicker } from "@/components/ui/DateTimePicker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
 import { useToast } from "@/components/ui/Toast";
 import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
 import {
@@ -759,22 +767,28 @@ export function PostComposerModal({
 
           {/* Account & Format */}
           <div className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1.5">
-              <span className={labelClass}>Instagram account</span>
-              <select
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="instagram-account-select" className={labelClass}>
+                Instagram account
+              </label>
+              <Select
                 name="instagram_account_id"
                 value={accountId}
-                onChange={(e) => setAccountId(e.target.value)}
-                className={fieldClass}
+                onValueChange={setAccountId}
                 required
               >
-                {accounts.map((acc) => (
-                  <option key={acc.id} value={acc.id}>
-                    @{acc.handle}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <SelectTrigger id="instagram-account-select">
+                  <SelectValue placeholder="Select an Instagram account" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((acc) => (
+                    <SelectItem key={acc.id} value={acc.id}>
+                      @{acc.handle}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
@@ -1276,12 +1290,11 @@ export function PostComposerModal({
             </div>
 
             {publishMode === "schedule" && (
-              <input
-                type="datetime-local"
+              <DateTimePicker
                 value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
-                className={fieldClass}
-                required
+                onChange={setScheduledAt}
+                minDate={new Date()}
+                placeholder="Pick publish date & time"
               />
             )}
           </div>

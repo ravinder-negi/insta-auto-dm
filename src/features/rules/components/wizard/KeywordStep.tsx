@@ -2,6 +2,13 @@
 
 import { useState } from "react";
 import { fieldClass } from "@/components/ui/controls";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
 import { CloseIcon, InfoIcon, PlusIcon } from "@/components/icons";
 import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
 import { useBilling } from "@/components/billing/BillingProvider";
@@ -312,18 +319,26 @@ export function KeywordStep({
           >
             How often can one person trigger it?
           </label>
-          <select
-            id="dm_repeat_after_days"
-            value={values.dm_repeat_after_days}
-            onChange={(event) => update("dm_repeat_after_days", event.target.value)}
-            className={fieldClass}
+          <Select
+            value={values.dm_repeat_after_days || "__once__"}
+            onValueChange={(next) =>
+              update("dm_repeat_after_days", next === "__once__" ? "" : next)
+            }
           >
-            {DM_REPEAT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id="dm_repeat_after_days">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {DM_REPEAT_OPTIONS.map((option) => (
+                <SelectItem
+                  key={option.value || "__once__"}
+                  value={option.value || "__once__"}
+                >
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <p className="mt-1.5 text-xs" style={{ color: "var(--muted)" }}>
             DMs from someone already in one of your DM Flows go to that flow instead.
           </p>

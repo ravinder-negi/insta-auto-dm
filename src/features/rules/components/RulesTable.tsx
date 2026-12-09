@@ -6,7 +6,14 @@ import { useMemo, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Avatar } from "@/components/ui/Avatar";
 import { ConfirmAction } from "@/components/ui/ConfirmAction";
-import { SearchField, SelectField } from "@/components/ui/controls";
+import { SearchField } from "@/components/ui/controls";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
 import { AutomationStatusChips, type AutomationStatusFilter } from "@/components/ui/AutomationStatusChips";
 import { formatDate, formatTime } from "@/lib/utils/format";
 import {
@@ -365,20 +372,22 @@ export function RulesTable({
 
         <div className="flex flex-wrap items-center gap-2">
           <SearchField value={query} onChange={setQuery} placeholder="Search AutoDMs..." className="sm:w-48" />
-          <SelectField
-            value={accountId}
-            onChange={(event) => setAccountId(event.target.value)}
-            aria-label="Filter by account"
-            icon={<InstagramIcon className="h-4 w-4" />}
-            className="sm:w-40"
-          >
-            <option value="all">All accounts</option>
-            {accounts.map((account) => (
-              <option key={account.id} value={account.id}>
-                @{account.handle}
-              </option>
-            ))}
-          </SelectField>
+          <div className="sm:w-44">
+            <Select value={accountId} onValueChange={setAccountId}>
+              <SelectTrigger aria-label="Filter by account" className="relative pl-9">
+                <InstagramIcon className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All accounts</SelectItem>
+                {accounts.map((account) => (
+                  <SelectItem key={account.id} value={account.id}>
+                    @{account.handle}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <div className="inline-flex rounded-full border p-1" style={{ borderColor: "var(--line)", backgroundColor: "#fff" }}>
             <button
               type="button"

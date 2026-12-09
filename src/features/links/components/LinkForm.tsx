@@ -10,7 +10,13 @@ import { useToast } from "@/components/ui/Toast";
 import { useBilling } from "@/components/billing/BillingProvider";
 import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
 import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
-import { ChevronDownIcon } from "@/components/icons";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
 import { ICON_OPTIONS } from "@/features/links/linkTypeIcons";
 import type { LinkFormState } from "@/features/links/actions";
 import type { LinkIconKey, LinkType } from "@/types";
@@ -23,21 +29,6 @@ const primaryPillClass =
 
 const secondaryPillClass =
   "inline-flex min-h-[48px] items-center justify-center rounded-full border border-[var(--line)] bg-white px-6 text-[15px] font-bold text-[var(--ink)] transition-transform hover:-translate-y-0.5";
-
-function SelectField({
-  className = "",
-  children,
-  ...props
-}: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <div className="relative">
-      <select {...props} className={`${fieldClass} appearance-none pr-9 ${className}`}>
-        {children}
-      </select>
-      <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[var(--muted-soft)]" />
-    </div>
-  );
-}
 
 const LINK_TYPE_OPTIONS: { value: LinkType; label: string }[] = [
   { value: "website", label: "Website" },
@@ -211,17 +202,24 @@ export function LinkForm({
         </Field>
 
         <Field label="Type" htmlFor="link_type">
-          <SelectField
-            id="link_type"
+          <Select
             name="link_type"
             defaultValue={initialValues?.link_type ?? "custom"}
           >
-            {LINK_TYPE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
+            <SelectTrigger
+              id="link_type"
+              className="rounded-2xl border-[var(--line)] bg-white px-3.5 py-2.5 text-sm text-[var(--ink)] focus:border-[var(--primary)] focus:ring-4 focus:ring-[var(--primary)]/10 dark:border-[var(--line)] dark:bg-white dark:text-[var(--ink)]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LINK_TYPE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
 
         <div>

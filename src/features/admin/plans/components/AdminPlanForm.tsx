@@ -4,6 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
+import {
   ArrowLeftIcon,
   BoltIcon,
   CheckIcon,
@@ -1431,17 +1438,18 @@ export function AdminPlanForm({
             </label>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                Currency
-                <select
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className={inputClass}
-                >
-                  <option value="INR">INR (₹)</option>
-                  <option value="USD">USD ($)</option>
-                </select>
-              </label>
+              <div className="flex flex-col gap-1.5 text-sm font-semibold">
+                <label htmlFor="plan-currency">Currency</label>
+                <Select value={currency} onValueChange={setCurrency}>
+                  <SelectTrigger id="plan-currency" className={inputClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="INR">INR (₹)</SelectItem>
+                    <SelectItem value="USD">USD ($)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
 
               <label className="flex flex-col gap-1.5 text-sm font-semibold">
                 Monthly price ({currencySymbol})

@@ -1,6 +1,13 @@
 "use client";
 
-import { SelectField, fieldClass } from "@/components/ui/controls";
+import { fieldClass } from "@/components/ui/controls";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
 import {
   ChatIcon,
   CloseIcon,
@@ -367,18 +374,23 @@ function StepEditor({
         <>
           <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
             <div className="sm:w-36">
-              <SelectField
+              <Select
                 value={step.attachment_type ?? "image"}
-                onChange={(event) =>
-                  onChange({ attachment_type: event.target.value as FlowStepInput["attachment_type"] })
+                onValueChange={(next) =>
+                  onChange({ attachment_type: next as FlowStepInput["attachment_type"] })
                 }
               >
-                {ATTACHMENT_TYPES.map((type) => (
-                  <option key={type.value} value={type.value}>
-                    {type.label}
-                  </option>
-                ))}
-              </SelectField>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ATTACHMENT_TYPES.map((type) => (
+                    <SelectItem key={type.value} value={type.value}>
+                      {type.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <input
               value={step.attachment_url ?? ""}
@@ -1065,19 +1077,24 @@ function IntentTarget({
       <label className="mb-1 block text-xs font-medium" style={{ color: "var(--muted)" }}>
         {label}
       </label>
-      <SelectField
-        value={value ?? ""}
-        onChange={(event) =>
-          onChange(event.target.value ? Number(event.target.value) : undefined)
+      <Select
+        value={value !== undefined ? String(value) : "__end__"}
+        onValueChange={(next) =>
+          onChange(next === "__end__" ? undefined : Number(next))
         }
       >
-        <option value="">End flow</option>
-        {options.map((stepNumber) => (
-          <option key={stepNumber} value={stepNumber}>
-            Go to step {stepNumber}
-          </option>
-        ))}
-      </SelectField>
+        <SelectTrigger>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="__end__">End flow</SelectItem>
+          {options.map((stepNumber) => (
+            <SelectItem key={stepNumber} value={String(stepNumber)}>
+              Go to step {stepNumber}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }

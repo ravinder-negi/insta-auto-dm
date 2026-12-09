@@ -4,6 +4,13 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftIcon, ArrowRightIcon, SearchIcon } from "@/components/icons";
 import { Spinner } from "@/components/ui/Spinner";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
 import { useToast } from "@/components/ui/Toast";
 import { assignUserPlan } from "@/features/admin/plans/actions";
 import type { AdminUserSummary, PlanUsageCount } from "@/features/admin/plans/data";
@@ -257,66 +264,84 @@ export function AdminUsersClient({
                       </div>
                     </td>
                     <td className="py-3 pr-4">
-                      <select
-                        aria-label={`Billing cycle for ${user.email}`}
+                      <Select
                         disabled={isSaving}
                         value={currentCycle}
-                        onChange={(e) =>
+                        onValueChange={(next) =>
                           handleAssignPlan(
                             user.id,
                             currentPlanId,
-                            e.target.value as BillingCycle,
+                            next as BillingCycle,
                             currentStatus
                           )
                         }
-                        className="rounded-xl border border-[var(--line)] bg-white px-2.5 py-1.5 text-xs font-semibold capitalize outline-none focus:border-[var(--primary)] disabled:opacity-60"
                       >
-                        <option value="monthly">Monthly</option>
-                        <option value="yearly">Yearly</option>
-                      </select>
+                        <SelectTrigger
+                          aria-label={`Billing cycle for ${user.email}`}
+                          className="w-auto min-w-[100px] rounded-xl border-[var(--line)] bg-white px-2.5 py-1.5 text-xs font-semibold capitalize focus:border-[var(--primary)] focus:ring-0 disabled:opacity-60 dark:border-[var(--line)] dark:bg-white dark:text-[var(--ink)]"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="monthly">Monthly</SelectItem>
+                          <SelectItem value="yearly">Yearly</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </td>
                     <td className="py-3 pr-4">
-                      <select
-                        aria-label={`Status for ${user.email}`}
+                      <Select
                         disabled={isSaving}
                         value={currentStatus}
-                        onChange={(e) =>
+                        onValueChange={(next) =>
                           handleAssignPlan(
                             user.id,
                             currentPlanId,
                             currentCycle,
-                            e.target.value as SubscriptionStatus
+                            next as SubscriptionStatus
                           )
                         }
-                        className="rounded-xl border border-[var(--line)] bg-white px-2.5 py-1.5 text-xs font-semibold capitalize outline-none focus:border-[var(--primary)] disabled:opacity-60"
                       >
-                        <option value="active">Active</option>
-                        <option value="trialing">Trialing</option>
-                        <option value="past_due">Past due</option>
-                        <option value="canceled">Canceled</option>
-                      </select>
+                        <SelectTrigger
+                          aria-label={`Status for ${user.email}`}
+                          className="w-auto min-w-[110px] rounded-xl border-[var(--line)] bg-white px-2.5 py-1.5 text-xs font-semibold capitalize focus:border-[var(--primary)] focus:ring-0 disabled:opacity-60 dark:border-[var(--line)] dark:bg-white dark:text-[var(--ink)]"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="active">Active</SelectItem>
+                          <SelectItem value="trialing">Trialing</SelectItem>
+                          <SelectItem value="past_due">Past due</SelectItem>
+                          <SelectItem value="canceled">Canceled</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </td>
                     <td className="py-3">
-                      <select
-                        aria-label={`Plan for ${user.email}`}
+                      <Select
                         disabled={isSaving}
                         value={currentPlanId}
-                        onChange={(e) =>
+                        onValueChange={(next) =>
                           handleAssignPlan(
                             user.id,
-                            e.target.value,
+                            next,
                             currentCycle,
                             currentStatus
                           )
                         }
-                        className="rounded-xl border border-[var(--line)] bg-white px-3 py-1.5 text-xs font-semibold outline-none focus:border-[var(--primary)] disabled:opacity-60"
                       >
-                        {plans.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.is_active ? p.name : `${p.name} (Archived)`}
-                          </option>
-                        ))}
-                      </select>
+                        <SelectTrigger
+                          aria-label={`Plan for ${user.email}`}
+                          className="w-auto min-w-[130px] rounded-xl border-[var(--line)] bg-white px-3 py-1.5 text-xs font-semibold focus:border-[var(--primary)] focus:ring-0 disabled:opacity-60 dark:border-[var(--line)] dark:bg-white dark:text-[var(--ink)]"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {plans.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.is_active ? p.name : `${p.name} (Archived)`}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </td>
                   </tr>
                 );

@@ -1,7 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { SelectField, fieldClass } from "@/components/ui/controls";
+import { fieldClass } from "@/components/ui/controls";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/Select";
 import { DmAttachmentUpload } from "@/components/ui/DmAttachmentUpload";
 import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
 import { useBilling } from "@/components/billing/BillingProvider";
@@ -262,22 +269,26 @@ export function MessageStep({
             className={`${fieldClass} flex-1`}
           />
           <div className="w-36">
-            <SelectField
+            <Select
               value={values.send_delay_unit}
-              aria-label="Delay unit"
-              onChange={(event) =>
+              onValueChange={(next) =>
                 update(
                   "send_delay_unit",
-                  event.target.value as RuleWizardValues["send_delay_unit"]
+                  next as RuleWizardValues["send_delay_unit"]
                 )
               }
             >
-              {DELAY_UNITS.map((unit) => (
-                <option key={unit.value} value={unit.value}>
-                  {unit.label}
-                </option>
-              ))}
-            </SelectField>
+              <SelectTrigger aria-label="Delay unit">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {DELAY_UNITS.map((unit) => (
+                  <SelectItem key={unit.value} value={unit.value}>
+                    {unit.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <p className="mt-1.5 flex items-center gap-1.5 text-xs" style={{ color: MUTED }}>
@@ -784,17 +795,21 @@ export function MessageStep({
               </p>
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <div className="sm:w-32">
-                  <SelectField
+                  <Select
                     value={values.attachment_type}
-                    aria-label="Attachment type"
-                    onChange={(event) => update("attachment_type", event.target.value)}
+                    onValueChange={(next) => update("attachment_type", next)}
                   >
-                    {ATTACHMENT_TYPES.map((type) => (
-                      <option key={type.value} value={type.value}>
-                        {type.label}
-                      </option>
-                    ))}
-                  </SelectField>
+                    <SelectTrigger aria-label="Attachment type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ATTACHMENT_TYPES.map((type) => (
+                        <SelectItem key={type.value} value={type.value}>
+                          {type.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <input
                   value={values.attachment_url}
@@ -869,22 +884,25 @@ export function MessageStep({
                   className={`${fieldClass} flex-1`}
                 />
                 <div className="w-36">
-                  <SelectField
+                  <Select
                     value={followup.delay_unit}
-                    aria-label={`Follow-up ${index + 1} delay unit`}
-                    onChange={(event) =>
+                    onValueChange={(next) =>
                       updateFollowup(index, {
-                        delay_unit: event.target
-                          .value as RuleFollowupValue["delay_unit"],
+                        delay_unit: next as RuleFollowupValue["delay_unit"],
                       })
                     }
                   >
-                    {FOLLOWUP_UNITS.map((unit) => (
-                      <option key={unit.value} value={unit.value}>
-                        {unit.label}
-                      </option>
-                    ))}
-                  </SelectField>
+                    <SelectTrigger aria-label={`Follow-up ${index + 1} delay unit`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FOLLOWUP_UNITS.map((unit) => (
+                        <SelectItem key={unit.value} value={unit.value}>
+                          {unit.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
