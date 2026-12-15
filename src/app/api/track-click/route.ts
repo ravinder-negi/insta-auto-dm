@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { checkRateLimit, getClientIp } from "@/lib/rateLimit";
 import type { LinkClickTargetType } from "@/types";
 
 const TARGET_TYPES = [
@@ -22,6 +23,12 @@ const trackClickSchema = z.object({
  *  profile is published, so this can't be abused to log clicks against
  *  arbitrary/unpublished targets. */
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request.headers);
+  const rate = checkRateLimit("track-click", ip, { limit: 60, windowMs: 60_000 });
+  if (!rate.allowed) {
+    return new NextResponse(null, { status: 429 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();
@@ -36,6 +43,9 @@ export async function POST(request: NextRequest) {
 
   const { profileId, targetType, targetId } = parsed.data;
 
+  const rawReferer = request.headers.get("referer");
+  const referrer = rawReferer ? rawReferer.slice(0, 500) : null;
+
   const supabase = await createClient();
   // RLS silently rejects clicks against an inactive/unpublished target
   // rather than erroring — nothing for the visitor to see either way, but
@@ -44,7 +54,7 @@ export async function POST(request: NextRequest) {
     profile_id: profileId,
     target_type: targetType,
     target_id: targetId,
-    referrer: request.headers.get("referer"),
+    referrer,
   });
 
   if (error) {

@@ -67,6 +67,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 22 | B5: Executions capped at 200 rows; Leads paginated client-side | URL-driven `.range()` pagination + exact SQL counts (`head: true`) across `rules/executions`, `flows/[id]/executions`, and `rules/flows/lead-magnets` leads pages; batched `exportLeadsCsv` action |
 
+### Batch 6: done on `dev` (2026-12-15)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 16 | SEC5: Public insert endpoints (`contact_messages`, `profile_views`, `link_clicks`) lacked length caps and rate limits | Added DB `CHECK` length constraints (`20261215000000_public_insert_length_limits.sql`), `src/lib/rateLimit.ts`, Zod max lengths + rate limits on `submitContactMessage` and `track-click`, and referrer/UTM clamping on `recordProfileView` |
+
 ---
 
 ## 1. Executive summary
@@ -397,7 +403,7 @@ Ranked by impact. "Verify" = how to confirm the fix.
 | # | Item | Effort | Risk |
 |---|---|---|---|
 | 15 | Q2 `ActionResult<T>` across all actions | S-M | Low |
-| 16 | SEC5 Public insert limits / rate limit / captcha | S-M | Low |
+| ✅ 16 | SEC5 Public insert limits / rate limit / captcha | S-M | Low |
 | ✅ 17 | SEC6 Harden `safeRedirectPath` + tests | S | Low |
 | ✅ 18 | SEC7 Orphaned accounts on profile delete | S | Low |
 | ✅ 19 | SEC8 URL/color validation + DB CHECKs | S | Low |

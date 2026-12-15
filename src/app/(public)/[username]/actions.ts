@@ -17,6 +17,12 @@ type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
  *  Takes a pre-built client rather than calling createClient() itself: this
  *  runs inside next/server's `after()`, and createClient() reads cookies(),
  *  which `after()` callbacks aren't allowed to call. */
+function clampText(value: string | null, maxLength: number): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return trimmed ? trimmed.slice(0, maxLength) : null;
+}
+
 export async function recordProfileView(
   supabase: SupabaseServerClient,
   profileId: string,
@@ -25,10 +31,10 @@ export async function recordProfileView(
 ) {
   const { error } = await supabase.from("profile_views").insert({
     profile_id: profileId,
-    referrer,
-    utm_source: utm.source,
-    utm_medium: utm.medium,
-    utm_campaign: utm.campaign,
+    referrer: clampText(referrer, 500),
+    utm_source: clampText(utm.source, 120),
+    utm_medium: clampText(utm.medium, 120),
+    utm_campaign: clampText(utm.campaign, 120),
   });
 
   if (error) {
