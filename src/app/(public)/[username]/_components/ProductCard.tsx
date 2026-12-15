@@ -85,6 +85,8 @@ export function ProductCard({
                   key={`${url}-${idx}`}
                   src={url}
                   alt={`${product.name} ${idx + 1}`}
+                  loading="lazy"
+                  decoding="async"
                   className={`h-full w-full shrink-0 snap-center object-cover ${
                     product.is_sold_out ? "opacity-60 grayscale-[30%]" : ""
                   }`}
@@ -130,6 +132,8 @@ export function ProductCard({
           <img
             src={images[0]}
             alt={product.name}
+            loading="lazy"
+            decoding="async"
             className={`h-full w-full object-cover ${product.is_sold_out ? "opacity-60 grayscale-[30%]" : ""}`}
           />
         ) : (

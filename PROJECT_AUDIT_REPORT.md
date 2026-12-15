@@ -97,6 +97,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|
 | FS8, UI7, P3 a11y | Allowed `.env.example` in `.gitignore`; removed unused `.no-scrollbar`, `.animate-gradient-shift`, `.animate-badge-pulse`, `.animate-marquee` from `globals.css`; added `aria-controls` to `Combobox` and `aria-label` to `LeadMagnetCard` email input |
 
+### Batch 11: done on `dev` (2026-12-15)
+
+| Finding | Fix |
+|---|---|
+| SEC10, P5 | Moved remaining `access_token` query params to `Authorization: Bearer` headers in `api/instagram/media/route.ts` and `instagram-webhook/index.ts`; added `loading="lazy"` / `decoding="async"` on public profile images |
+
 ---
 
 ## 1. Executive summary

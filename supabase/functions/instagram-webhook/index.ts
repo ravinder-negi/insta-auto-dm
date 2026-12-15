@@ -2495,10 +2495,12 @@ async function checkUserFollowsBusiness(
   instagramScopedId: string,
   accessToken: string
 ): Promise<boolean> {
-  const url = `${INSTAGRAM_GRAPH_BASE_URL}/${INSTAGRAM_API_VERSION}/${instagramScopedId}?fields=is_user_follow_business&access_token=${accessToken}`;
+  const url = `${INSTAGRAM_GRAPH_BASE_URL}/${INSTAGRAM_API_VERSION}/${instagramScopedId}?fields=is_user_follow_business`;
 
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
     const data = await response.json();
 
     if (!response.ok) {

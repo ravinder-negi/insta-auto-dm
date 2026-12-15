@@ -59,7 +59,7 @@ export function LeadMagnetCard({
         {coverUrl && (
           <div className={`h-44 w-full shrink-0 overflow-hidden sm:h-48 sm:w-44 ${buttonRadiusClass}`}>
             {/* eslint-disable-next-line @next/next/no-img-element -- arbitrary user-uploaded URL */}
-            <img src={coverUrl} alt={title} className="h-full w-full object-cover" />
+            <img src={coverUrl} alt={title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
           </div>
         )}
         <div className="min-w-0 flex-1">

@@ -97,9 +97,11 @@ export async function GET(request: NextRequest) {
   if (after) {
     mediaUrl.searchParams.set("after", after);
   }
-  mediaUrl.searchParams.set("access_token", account.accessToken);
 
-  const mediaResponse = await fetch(mediaUrl, { cache: "no-store" });
+  const mediaResponse = await fetch(mediaUrl, {
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${account.accessToken}` },
+  });
   const mediaBody = await mediaResponse.json().catch(() => null);
 
   if (!mediaResponse.ok) {

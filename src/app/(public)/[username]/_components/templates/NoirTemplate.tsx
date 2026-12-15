@@ -72,6 +72,7 @@ export function NoirTemplate({
                   <img
                     src={profile.avatar_url}
                     alt={profile.display_name ?? profile.username ?? ""}
+                    decoding="async"
                     className="h-full w-full rounded-full object-cover"
                   />
                 ) : (
@@ -160,7 +161,7 @@ export function NoirTemplate({
                         >
                           {customImageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element -- arbitrary user-uploaded URL
-                            <img src={customImageUrl} alt="" className="h-full w-full object-cover" />
+                            <img src={customImageUrl} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
                           ) : (
                             <Icon className="h-6 w-6" />
                           )}
