@@ -4,13 +4,17 @@ import { createClient } from "@/lib/supabase/server";
 import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ArrowLeftIcon, MailIcon } from "@/components/icons";
 import { LeadsTable } from "@/features/flows/components/LeadsTable";
+import { getPaginatedLeads, LEADS_PAGE_SIZE } from "@/features/leads/queries";
+import { parsePageParam, singleParam } from "@/lib/pagination";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
-import type { LeadMagnetLead } from "@/types";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 export default async function LeadMagnetLeadsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const access = await checkPageFeatureAccess("allow_lead_magnets", {
     featureName: "Lead magnets",
@@ -18,35 +22,28 @@ export default async function LeadMagnetLeadsPage({
   });
   if (access.gate) return access.gate;
 
-  const { id } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [{ id }, queryParams, user, supabase] = await Promise.all([
+    params,
+    searchParams,
+    getCurrentUser(),
+    createClient(),
+  ]);
 
   if (!user) {
     redirect("/login");
   }
 
-  const [{ data: magnet }, { data: leads }] = await Promise.all([
+  const page = parsePageParam(queryParams.page);
+  const query = singleParam(queryParams.q);
+
+  const [{ data: magnet }, { leads, totalCount, filteredCount }] = await Promise.all([
     supabase.from("lead_magnets").select("id, title").eq("id", id).maybeSingle(),
-    supabase
-      .from("lead_magnet_leads")
-      .select("*")
-      .eq("lead_magnet_id", id)
-      .order("created_at", { ascending: false })
-      .returns<LeadMagnetLead[]>(),
+    getPaginatedLeads({ kind: "lead_magnet", entityId: id, page, query }),
   ]);
 
   if (!magnet) {
     notFound();
   }
-
-  const rows = (leads ?? []).map((lead) => ({
-    id: lead.id,
-    email: lead.email,
-    collected_at: lead.created_at,
-  }));
 
   return (
     <div className={linkInBioWrapperClass} style={linkInBioCssVars}>
@@ -110,8 +107,17 @@ export default async function LeadMagnetLeadsPage({
           </div>
         </div>
 
-        {rows.length > 0 ? (
-          <LeadsTable leads={rows} flowName={magnet.title} />
+        {totalCount > 0 ? (
+          <LeadsTable
+            leads={leads}
+            flowName={magnet.title}
+            page={page}
+            pageSize={LEADS_PAGE_SIZE}
+            totalCount={totalCount}
+            filteredCount={filteredCount}
+            query={query}
+            exportSource={{ kind: "lead_magnet", entityId: id }}
+          />
         ) : (
           <div className="flex flex-col items-center gap-4 rounded-[36px] border-[1.5px] border-dashed border-[var(--secondary-border)] bg-[var(--secondary-faint-bg)] px-7 py-14 text-center">
             <span className="animate-float flex h-[72px] w-[72px] items-center justify-center rounded-[22px] bg-[var(--violet)] text-white">

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createPortal } from "react-dom";
 import { Avatar } from "@/components/ui/Avatar";
 import { StatusChip } from "@/components/ui/LinkInBioCollection";
@@ -64,83 +65,81 @@ function StatusPill({ status }: { status: string }) {
   );
 }
 
-const PAGE_SIZE = 20;
-
 export function ExecutionsTable({
   executions,
   accounts,
-  now,
+  page,
+  pageSize,
+  totalCount,
+  counts,
+  filters,
 }: {
   executions: ExecutionRow[];
   accounts: AccountFilterOption[];
-  /** Captured on the server so the range filter is stable across hydration. */
-  now: number;
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  counts: { all: number; sent: number; processing: number; failed: number };
+  filters: {
+    range: string;
+    status: StatusFilter;
+    accountId: string;
+    query: string;
+  };
 }) {
-  const [range, setRange] = useState("7");
-  const [accountId, setAccountId] = useState("all");
-  const [status, setStatus] = useState<StatusFilter>("all");
-  const [query, setQuery] = useState("");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [queryInput, setQueryInput] = useState(filters.query);
   const [detail, setDetail] = useState<ExecutionRow | null>(null);
-  const [page, setPage] = useState(0);
-
-  const withinRange = useMemo(() => {
-    const days = RANGES[range].days;
-    const cutoff = days === null ? null : now - days * 86_400_000;
-    return executions.filter(
-      (execution) => cutoff === null || new Date(execution.created_at).getTime() >= cutoff
-    );
-  }, [executions, range, now]);
-
-  const counts = useMemo(
-    () => ({
-      all: withinRange.length,
-      sent: withinRange.filter((execution) => execution.status === "sent").length,
-      processing: withinRange.filter((execution) => execution.status === "processing").length,
-      failed: withinRange.filter((execution) => execution.status === "failed").length,
-    }),
-    [withinRange]
-  );
-
-  const filtered = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return withinRange.filter((execution) => {
-      if (status !== "all" && execution.status !== status) return false;
-      if (accountId !== "all" && execution.accountId !== accountId) return false;
-      if (!needle) return true;
-      return `${execution.commenter_username ?? ""} ${execution.comment_text ?? ""}`
-        .toLowerCase()
-        .includes(needle);
-    });
-  }, [withinRange, status, accountId, query]);
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
-    // Reset to the first page whenever a filter narrows the result set.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPage(0);
-  }, [range, accountId, status, query]);
+    setQueryInput(filters.query);
+  }, [filters.query]);
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount - 1);
-  const visible = filtered.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE);
+  useEffect(() => () => clearTimeout(debounceTimer.current), []);
+
+  function updateParams(patch: Record<string, string | null>) {
+    const next = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(patch)) {
+      if (!value) next.delete(key);
+      else next.set(key, value);
+    }
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  }
+
+  function handleQueryChange(nextQuery: string) {
+    setQueryInput(nextQuery);
+    clearTimeout(debounceTimer.current);
+    debounceTimer.current = setTimeout(() => {
+      updateParams({ q: nextQuery.trim() || null, page: null });
+    }, 250);
+  }
+
+  const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const visible = executions;
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3.5">
         <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2.5">
-          <StatusChip label="All" dot="var(--neutral-dot)" count={counts.all} active={status === "all"} onClick={() => setStatus("all")} />
-          <StatusChip label="Sent" dot="var(--success)" count={counts.sent} active={status === "sent"} onClick={() => setStatus("sent")} />
+          <StatusChip label="All" dot="var(--neutral-dot)" count={counts.all} active={filters.status === "all"} onClick={() => updateParams({ status: null, page: null })} />
+          <StatusChip label="Sent" dot="var(--success)" count={counts.sent} active={filters.status === "sent"} onClick={() => updateParams({ status: "sent", page: null })} />
           <StatusChip
             label="Processing"
             dot="var(--warning)"
             count={counts.processing}
-            active={status === "processing"}
-            onClick={() => setStatus("processing")}
+            active={filters.status === "processing"}
+            onClick={() => updateParams({ status: "processing", page: null })}
           />
-          <StatusChip label="Failed" dot="var(--primary)" count={counts.failed} active={status === "failed"} onClick={() => setStatus("failed")} />
+          <StatusChip label="Failed" dot="var(--primary)" count={counts.failed} active={filters.status === "failed"} onClick={() => updateParams({ status: "failed", page: null })} />
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <PillSelect value={range} onChange={setRange} icon={<CalendarIcon className="h-4 w-4" />} ariaLabel="Filter by date range">
+          <PillSelect value={filters.range} onChange={(val) => updateParams({ range: val === "7" ? null : val, page: null })} icon={<CalendarIcon className="h-4 w-4" />} ariaLabel="Filter by date range">
             {Object.entries(RANGES).map(([value, option]) => (
               <option key={value} value={value}>
                 {option.label}
@@ -148,7 +147,7 @@ export function ExecutionsTable({
             ))}
           </PillSelect>
 
-          <PillSelect value={accountId} onChange={setAccountId} icon={<InstagramIcon className="h-4 w-4" />} ariaLabel="Filter by account">
+          <PillSelect value={filters.accountId} onChange={(val) => updateParams({ account: val === "all" ? null : val, page: null })} icon={<InstagramIcon className="h-4 w-4" />} ariaLabel="Filter by account">
             <option value="all">All accounts</option>
             {accounts.map((account) => (
               <option key={account.id} value={account.id}>
@@ -163,8 +162,8 @@ export function ExecutionsTable({
               type="search"
               aria-label="Search by comment or user"
               placeholder="Search by comment or user…"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              value={queryInput}
+              onChange={(event) => handleQueryChange(event.target.value)}
               className="min-h-[46px] w-full border-0 bg-transparent text-sm outline-none placeholder:text-[var(--muted-soft)]"
             />
           </div>
@@ -201,7 +200,7 @@ export function ExecutionsTable({
           </button>
         ))}
 
-        {filtered.length === 0 && (
+        {visible.length === 0 && (
           <p className="flex items-center justify-center gap-2 rounded-[24px] border-[1.5px] border-[var(--line)] px-5 py-14 text-sm text-[var(--muted)]">
             <SearchIcon className="h-4 w-4" />
             No executions match the current filters.
@@ -267,7 +266,7 @@ export function ExecutionsTable({
           </table>
         </div>
 
-        {filtered.length === 0 && (
+        {visible.length === 0 && (
           <p className="flex items-center justify-center gap-2 px-5 py-14 text-sm text-[var(--muted)]">
             <SearchIcon className="h-4 w-4" />
             No executions match the current filters.
@@ -275,30 +274,30 @@ export function ExecutionsTable({
         )}
       </div>
 
-      {filtered.length > 0 && (
+      {totalCount > 0 && (
         <div className="flex items-center justify-between text-sm text-[var(--muted)]">
           <p className="m-0">
-            Showing {currentPage * PAGE_SIZE + 1}–
-            {Math.min(currentPage * PAGE_SIZE + PAGE_SIZE, filtered.length)} of {filtered.length}
+            Showing {(currentPage - 1) * pageSize + 1}–
+            {Math.min(currentPage * pageSize, totalCount)} of {totalCount}
           </p>
 
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-              disabled={currentPage === 0}
+              onClick={() => updateParams({ page: currentPage - 1 <= 1 ? null : String(currentPage - 1) })}
+              disabled={currentPage <= 1}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] bg-white px-3.5 py-1.5 text-xs font-bold transition-colors hover:bg-[var(--secondary-soft-bg)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ArrowLeftIcon className="h-3.5 w-3.5" />
               Prev
             </button>
             <span className="text-xs font-semibold text-[var(--muted-soft)]">
-              Page {currentPage + 1} of {pageCount}
+              Page {currentPage} of {pageCount}
             </span>
             <button
               type="button"
-              onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-              disabled={currentPage >= pageCount - 1}
+              onClick={() => updateParams({ page: String(currentPage + 1) })}
+              disabled={currentPage >= pageCount}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border-[1.5px] border-[var(--line)] bg-white px-3.5 py-1.5 text-xs font-bold transition-colors hover:bg-[var(--secondary-soft-bg)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next

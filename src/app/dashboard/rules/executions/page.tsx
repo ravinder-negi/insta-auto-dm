@@ -2,10 +2,19 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import type { AutomationExecution, InstagramAccount } from "@/types";
-import { currentTimestamp } from "@/lib/utils/format";
 import { ArrowLeftIcon, ClockIcon } from "@/components/icons";
 import { ExecutionsTable, type ExecutionRow } from "@/features/executions/components/ExecutionsTable";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
+import { escapeIlikePattern, pageRange, parsePageParam, singleParam } from "@/lib/pagination";
+
+const PAGE_SIZE = 20;
+const RANGE_DAYS: Record<string, number | null> = {
+  "7": 7,
+  "30": 30,
+  "90": 90,
+  all: null,
+};
+const VALID_STATUSES = new Set(["all", "sent", "processing", "failed"]);
 
 type ExecutionQueryRow = Pick<
   AutomationExecution,
@@ -25,27 +34,83 @@ type ExecutionQueryRow = Pick<
   > | null;
 };
 
-export default async function ExecutionsPage() {
+export default async function ExecutionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const access = await checkPageFeatureAccess("allow_rules", {
     featureName: "AutoDMs",
     description: "Trigger instant automated DMs from comments, story replies, shares, and DMs.",
   });
   if (access.gate) return access.gate;
 
+  const params = await searchParams;
+  const rangeParam = singleParam(params.range);
+  const range = rangeParam in RANGE_DAYS ? rangeParam : "7";
+  const statusParam = singleParam(params.status);
+  const status = VALID_STATUSES.has(statusParam) ? statusParam : "all";
+  const accountId = singleParam(params.account) || "all";
+  const query = singleParam(params.q);
+  const page = parsePageParam(params.page);
+
+  const days = RANGE_DAYS[range];
+  const cutoffIso =
+    days === null ? null : new Date(Date.now() - days * 86_400_000).toISOString();
+  const needle = escapeIlikePattern(query);
+  const { from, to } = pageRange(page, PAGE_SIZE);
+
   const supabase = await createClient();
 
-  const [{ data, error }, { data: accountsData }] = await Promise.all([
-    supabase
+  function countForStatus(statusFilter?: string) {
+    let q = supabase
       .from("automation_executions")
-      .select(
-        "id, commenter_username, comment_text, dm_message, status, error_message, created_at, instagram_comment_id, instagram_account_id, instagram_accounts(username, instagram_user_id)"
-      )
-      .order("created_at", { ascending: false })
-      .limit(200),
+      .select("id", { count: "exact", head: true });
+    if (cutoffIso) q = q.gte("created_at", cutoffIso);
+    if (accountId !== "all") q = q.eq("instagram_account_id", accountId);
+    if (needle) {
+      const pattern = `%${needle}%`;
+      q = q.or(`commenter_username.ilike.${pattern},comment_text.ilike.${pattern}`);
+    }
+    if (statusFilter) q = q.eq("status", statusFilter);
+    return q;
+  }
+
+  let rowsQuery = supabase
+    .from("automation_executions")
+    .select(
+      "id, commenter_username, comment_text, dm_message, status, error_message, created_at, instagram_comment_id, instagram_account_id, instagram_accounts(username, instagram_user_id)"
+    )
+    .order("created_at", { ascending: false })
+    .range(from, to);
+
+  if (cutoffIso) rowsQuery = rowsQuery.gte("created_at", cutoffIso);
+  if (accountId !== "all") rowsQuery = rowsQuery.eq("instagram_account_id", accountId);
+  if (needle) {
+    const pattern = `%${needle}%`;
+    rowsQuery = rowsQuery.or(`commenter_username.ilike.${pattern},comment_text.ilike.${pattern}`);
+  }
+  if (status !== "all") rowsQuery = rowsQuery.eq("status", status);
+
+  const [
+    { data, error },
+    { data: accountsData },
+    { count: anyExecutionCount },
+    { count: allCount },
+    { count: sentCount },
+    { count: processingCount },
+    { count: failedCount },
+  ] = await Promise.all([
+    rowsQuery,
     supabase
       .from("instagram_accounts")
       .select("id, username, instagram_user_id")
       .order("created_at", { ascending: false }),
+    supabase.from("automation_executions").select("id", { count: "exact", head: true }),
+    countForStatus(),
+    countForStatus("sent"),
+    countForStatus("processing"),
+    countForStatus("failed"),
   ]);
 
   const executions: ExecutionRow[] = (
@@ -70,6 +135,21 @@ export default async function ExecutionsPage() {
     id: account.id as string,
     handle: (account.username ?? account.instagram_user_id) as string,
   }));
+
+  const counts = {
+    all: allCount ?? 0,
+    sent: sentCount ?? 0,
+    processing: processingCount ?? 0,
+    failed: failedCount ?? 0,
+  };
+  const totalCount =
+    status === "sent"
+      ? counts.sent
+      : status === "processing"
+        ? counts.processing
+        : status === "failed"
+          ? counts.failed
+          : counts.all;
 
   return (
     <div className={linkInBioWrapperClass} style={linkInBioCssVars}>
@@ -141,7 +221,7 @@ export default async function ExecutionsPage() {
           </p>
         )}
 
-        {executions.length === 0 ? (
+        {(anyExecutionCount ?? 0) === 0 ? (
           <div className="flex flex-col items-center gap-4 rounded-[36px] border-[1.5px] border-dashed border-[var(--secondary-border)] bg-[var(--secondary-faint-bg)] px-7 py-14 text-center">
             <span className="animate-float flex h-[72px] w-[72px] items-center justify-center rounded-[22px] bg-[var(--violet)] text-white">
               <ClockIcon className="h-[34px] w-[34px]" />
@@ -154,7 +234,20 @@ export default async function ExecutionsPage() {
             </p>
           </div>
         ) : (
-          <ExecutionsTable executions={executions} accounts={accounts} now={currentTimestamp()} />
+          <ExecutionsTable
+            executions={executions}
+            accounts={accounts}
+            page={page}
+            pageSize={PAGE_SIZE}
+            totalCount={totalCount}
+            counts={counts}
+            filters={{
+              range,
+              status: status as "all" | "sent" | "processing" | "failed",
+              accountId,
+              query,
+            }}
+          />
         )}
       </div>
     </div>

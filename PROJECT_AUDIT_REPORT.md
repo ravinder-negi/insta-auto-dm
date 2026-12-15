@@ -61,6 +61,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 9 | Q1/DUP4: Rules & Flows lacked shared Zod schemas and constants (Flows had unchecked `JSON.parse` and missing caps) | Added `src/features/automation/{constants,validation}.ts`; wired Zod validation, `DM_MAX_LENGTH`, `MAX_FLOW_STEPS`, `PUBLIC_REPLY_MAX_LENGTH`, and `isHttpsUrl` into `rules/actions.ts`, `flows/actions.ts`, and both wizards |
 
+### Batch 5: done on `dev` (2026-12-15)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 22 | B5: Executions capped at 200 rows; Leads paginated client-side | URL-driven `.range()` pagination + exact SQL counts (`head: true`) across `rules/executions`, `flows/[id]/executions`, and `rules/flows/lead-magnets` leads pages; batched `exportLeadsCsv` action |
+
 ---
 
 ## 1. Executive summary
@@ -397,7 +403,7 @@ Ranked by impact. "Verify" = how to confirm the fix.
 | ✅ 19 | SEC8 URL/color validation + DB CHECKs | S | Low |
 | ✅ 20 | P2 Cache root-layout `app_settings` query | M | Med (product decision) |
 | ✅ 21 | P3/P4 Cache Graph calls; `cache()` `getUser` | S-M | Low |
-| 22 | B5 Server-side pagination & counts | M | Low |
+| ✅ 22 | B5 Server-side pagination & counts | M | Low |
 | 23 | DUP2/DUP3 Collections hook + action helpers | M | Low-med |
 | 24 | DUP1/DUP5/DUP6 Automation tables, wizard parts, `Modal`/`FormModal` | M | Low |
 | 25 | Split MessageStep / StepsStep / RulesTable / rules actions | M-L | Low |

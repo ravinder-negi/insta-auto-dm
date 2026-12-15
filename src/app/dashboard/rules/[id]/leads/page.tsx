@@ -4,10 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ArrowLeftIcon, MailIcon } from "@/components/icons";
 import { LeadsTable } from "@/features/flows/components/LeadsTable";
+import { getPaginatedLeads, LEADS_PAGE_SIZE } from "@/features/leads/queries";
+import { parsePageParam, singleParam } from "@/lib/pagination";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
 
 export default async function RuleLeadsPage(
-  props: PageProps<"/dashboard/rules/[id]/leads">
+  props: PageProps<"/dashboard/rules/[id]/leads"> & {
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+  }
 ) {
   const access = await checkPageFeatureAccess("allow_rules", {
     featureName: "AutoDMs",
@@ -21,16 +25,14 @@ export default async function RuleLeadsPage(
   });
   if (emailAccess.gate) return emailAccess.gate;
 
-  const { id } = await props.params;
+  const [{ id }, params] = await Promise.all([props.params, props.searchParams]);
+  const page = parsePageParam(params.page);
+  const query = singleParam(params.q);
   const supabase = await createClient();
 
-  const [{ data: rule }, { data: leads }] = await Promise.all([
+  const [{ data: rule }, { leads, totalCount, filteredCount }] = await Promise.all([
     supabase.from("automation_rules").select("id, name").eq("id", id).maybeSingle(),
-    supabase
-      .from("automation_rule_leads")
-      .select("id, ig_sender_id, email, collected_at")
-      .eq("automation_rule_id", id)
-      .order("collected_at", { ascending: false }),
+    getPaginatedLeads({ kind: "rule", entityId: id, page, query }),
   ]);
 
   if (!rule) {
@@ -99,8 +101,17 @@ export default async function RuleLeadsPage(
           </div>
         </div>
 
-        {leads && leads.length > 0 ? (
-          <LeadsTable leads={leads} flowName={rule.name} />
+        {totalCount > 0 ? (
+          <LeadsTable
+            leads={leads}
+            flowName={rule.name}
+            page={page}
+            pageSize={LEADS_PAGE_SIZE}
+            totalCount={totalCount}
+            filteredCount={filteredCount}
+            query={query}
+            exportSource={{ kind: "rule", entityId: id }}
+          />
         ) : (
           <div className="flex flex-col items-center gap-4 rounded-[36px] border-[1.5px] border-dashed border-[var(--secondary-border)] bg-[var(--secondary-faint-bg)] px-7 py-14 text-center">
             <span className="animate-float flex h-[72px] w-[72px] items-center justify-center rounded-[22px] bg-[var(--violet)] text-white">

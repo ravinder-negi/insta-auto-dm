@@ -4,10 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import { ArrowLeftIcon, MailIcon } from "@/components/icons";
 import { LeadsTable } from "@/features/flows/components/LeadsTable";
+import { getPaginatedLeads, LEADS_PAGE_SIZE } from "@/features/leads/queries";
+import { parsePageParam, singleParam } from "@/lib/pagination";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
 
 export default async function FlowLeadsPage(
-  props: PageProps<"/dashboard/flows/[id]/leads">
+  props: PageProps<"/dashboard/flows/[id]/leads"> & {
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
+  }
 ) {
   const access = await checkPageFeatureAccess("allow_flows", {
     featureName: "DM Flows",
@@ -21,16 +25,14 @@ export default async function FlowLeadsPage(
   });
   if (emailAccess.gate) return emailAccess.gate;
 
-  const { id } = await props.params;
+  const [{ id }, params] = await Promise.all([props.params, props.searchParams]);
+  const page = parsePageParam(params.page);
+  const query = singleParam(params.q);
   const supabase = await createClient();
 
-  const [{ data: flow }, { data: leads }] = await Promise.all([
+  const [{ data: flow }, { leads, totalCount, filteredCount }] = await Promise.all([
     supabase.from("dm_flows").select("id, name").eq("id", id).maybeSingle(),
-    supabase
-      .from("dm_flow_leads")
-      .select("id, ig_sender_id, email, collected_at")
-      .eq("flow_id", id)
-      .order("collected_at", { ascending: false }),
+    getPaginatedLeads({ kind: "flow", entityId: id, page, query }),
   ]);
 
   if (!flow) {
@@ -99,8 +101,17 @@ export default async function FlowLeadsPage(
           </div>
         </div>
 
-        {leads && leads.length > 0 ? (
-          <LeadsTable leads={leads} flowName={flow.name} />
+        {totalCount > 0 ? (
+          <LeadsTable
+            leads={leads}
+            flowName={flow.name}
+            page={page}
+            pageSize={LEADS_PAGE_SIZE}
+            totalCount={totalCount}
+            filteredCount={filteredCount}
+            query={query}
+            exportSource={{ kind: "flow", entityId: id }}
+          />
         ) : (
           <div className="flex flex-col items-center gap-4 rounded-[36px] border-[1.5px] border-dashed border-[var(--secondary-border)] bg-[var(--secondary-faint-bg)] px-7 py-14 text-center">
             <span className="animate-float flex h-[72px] w-[72px] items-center justify-center rounded-[22px] bg-[var(--violet)] text-white">
