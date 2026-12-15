@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isBillingEnabled } from "@/lib/billing/config";
 import {
   isRazorpayConfigured,
   isStripeConfigured,
@@ -17,6 +18,13 @@ import {
 import type { Subscription } from "@/types";
 
 export async function POST(request: NextRequest) {
+  if (!isBillingEnabled) {
+    return NextResponse.json(
+      { error: "Billing is currently disabled." },
+      { status: 403 }
+    );
+  }
+
   const supabase = await createClient();
   const {
     data: { user },

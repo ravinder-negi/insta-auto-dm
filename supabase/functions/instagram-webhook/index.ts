@@ -2780,6 +2780,9 @@ async function checkMonthlyDmQuota(
   instagramAccountId: string,
   needed = 1
 ): Promise<{ allowed: true } | { allowed: false; error: string }> {
+  if (Deno.env.get("BILLING_ENABLED") !== "true") {
+    return { allowed: true };
+  }
   try {
     const { data, error } = await supabaseAdmin.rpc("check_monthly_dm_quota", {
       p_instagram_account_id: instagramAccountId,

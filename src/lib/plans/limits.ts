@@ -236,3 +236,14 @@ export function normalizePlan(plan: Plan): Plan {
     limits: normalizePlanLimits(plan.limits),
   };
 }
+
+/** Unlimited limits used when billing/plans are disabled globally. */
+export const UNLIMITED_PLAN_LIMITS: PlanLimits = Object.fromEntries(
+  Object.entries(DEFAULT_PLAN_LIMITS).map(([key, value]) => {
+    if (typeof value === "boolean") return [key, true];
+    if (key === "max_rule_public_replies" || key === "max_flow_public_replies") {
+      return [key, 20];
+    }
+    return [key, null];
+  })
+) as PlanLimits;

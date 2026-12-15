@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { THEME_COLOR_PRESETS } from "@/features/theme/themeOptions";
+import { isBillingEnabled } from "./config";
 import { getUserBillingContext } from "./plans";
 
 export type PlanResource =
@@ -91,6 +92,7 @@ export async function checkPlanLimit(
   resource: PlanResource,
   options?: { needed?: number; featureOnly?: boolean }
 ): Promise<LimitCheckResult> {
+  if (!isBillingEnabled) return { allowed: true };
   const admin = createAdminClient();
   const { currentPlan } = await getUserBillingContext(userId, admin);
   const limits = currentPlan.limits;
@@ -412,6 +414,7 @@ export async function checkRulePlanFeatures(
   userId: string,
   input: RuleFeatureCheckInput
 ): Promise<LimitCheckResult> {
+  if (!isBillingEnabled) return { allowed: true };
   const admin = createAdminClient();
   const { currentPlan } = await getUserBillingContext(userId, admin);
   const limits = currentPlan.limits;
@@ -576,6 +579,7 @@ export async function checkFlowPlanFeatures(
   userId: string,
   input: FlowFeatureCheckInput
 ): Promise<LimitCheckResult> {
+  if (!isBillingEnabled) return { allowed: true };
   const admin = createAdminClient();
   const { currentPlan } = await getUserBillingContext(userId, admin);
   const limits = currentPlan.limits;
@@ -716,6 +720,7 @@ export async function checkLinkPlanFeatures(
   userId: string,
   input: { icon: string | null; custom_icon_url: string | null }
 ): Promise<LimitCheckResult> {
+  if (!isBillingEnabled) return { allowed: true };
   const admin = createAdminClient();
   const { currentPlan } = await getUserBillingContext(userId, admin);
   const limits = currentPlan.limits;
@@ -735,6 +740,7 @@ export async function checkProductPlanFeatures(
   userId: string,
   input: { is_featured: boolean }
 ): Promise<LimitCheckResult> {
+  if (!isBillingEnabled) return { allowed: true };
   const admin = createAdminClient();
   const { currentPlan } = await getUserBillingContext(userId, admin);
   const limits = currentPlan.limits;
@@ -758,6 +764,7 @@ export async function checkThemePlanFeatures(
     brand_color: string | null;
   }
 ): Promise<LimitCheckResult> {
+  if (!isBillingEnabled) return { allowed: true };
   const admin = createAdminClient();
   const { currentPlan } = await getUserBillingContext(userId, admin);
   const limits = currentPlan.limits;

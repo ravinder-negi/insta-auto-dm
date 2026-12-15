@@ -27,6 +27,7 @@ import {
 } from "@/components/icons";
 import { SignOutDialog } from "./SignOutDialog";
 import { BillingProvider, useBilling } from "@/components/billing/BillingProvider";
+import { isBillingEnabled } from "@/lib/billing/config";
 import type { Plan, Subscription } from "@/types";
 // import { ThemeToggle } from "./ThemeToggle";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -390,7 +391,7 @@ export function DashboardShell({
         >
           {sidebarContent(!dockOpen)}
           <div className="shrink-0 border-t border-white/10">
-            <DockUpgradeButton collapsed={!dockOpen} />
+            {isBillingEnabled && <DockUpgradeButton collapsed={!dockOpen} />}
             <button
               type="button"
               onClick={() => setConfirmingSignOut(true)}
@@ -429,7 +430,9 @@ export function DashboardShell({
                 <CloseIcon className="h-4 w-4" />
               </button>
               {sidebarContent(false)}
-              <MobileUpgradeButton onOpen={() => setMobileNavOpen(false)} />
+              {isBillingEnabled && (
+                <MobileUpgradeButton onOpen={() => setMobileNavOpen(false)} />
+              )}
             </div>
           </div>
         )}

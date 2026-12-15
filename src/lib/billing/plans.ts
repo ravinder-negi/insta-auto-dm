@@ -2,7 +2,12 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { DEFAULT_PLAN_LIMITS, normalizePlan } from "@/lib/plans/limits";
+import {
+  DEFAULT_PLAN_LIMITS,
+  UNLIMITED_PLAN_LIMITS,
+  normalizePlan,
+} from "@/lib/plans/limits";
+import { isBillingEnabled } from "./config";
 import type { Plan, Subscription } from "@/types";
 
 export const FALLBACK_PLANS: Plan[] = [
@@ -242,6 +247,20 @@ export async function getUserBillingContext(
   userId: string,
   client?: SupabaseClient
 ): Promise<UserBillingContext> {
+  if (!isBillingEnabled) {
+    return {
+      plans: [],
+      subscription: null,
+      currentPlan: {
+        ...FALLBACK_PLANS[0],
+        id: "unlimited",
+        slug: "free",
+        name: "Free",
+        limits: UNLIMITED_PLAN_LIMITS,
+      },
+    };
+  }
+
   const supabase = client ?? (await createClient());
 
   const [{ plans, plansError }, { data: subData }] = await Promise.all([

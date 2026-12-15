@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { isBillingEnabled } from "@/lib/billing/config";
 import type { Plan, Subscription } from "@/types";
 import { PlanModal } from "./PlanModal";
 
@@ -42,17 +43,19 @@ export function BillingProvider({
         currentPlan,
         currentPlanId,
         subscription,
-        openPlanModal: () => setOpen(true),
+        openPlanModal: isBillingEnabled ? () => setOpen(true) : () => {},
       }}
     >
       {children}
-      <PlanModal
-        open={open}
-        onClose={() => setOpen(false)}
-        plans={plans}
-        currentPlanId={currentPlanId}
-        subscription={subscription}
-      />
+      {isBillingEnabled && (
+        <PlanModal
+          open={open}
+          onClose={() => setOpen(false)}
+          plans={plans}
+          currentPlanId={currentPlanId}
+          subscription={subscription}
+        />
+      )}
     </BillingContext.Provider>
   );
 }

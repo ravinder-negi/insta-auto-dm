@@ -144,7 +144,7 @@ export function AccountIdentityCard({
   username: string | null;
   avatarUrl: string | null;
   isPublished: boolean;
-  planName: string;
+  planName: string | null;
   memberSince: string | null;
   accountCount: number;
   activeAutomationCount: number;
@@ -160,10 +160,12 @@ export function AccountIdentityCard({
               <h2 className="m-0 truncate text-lg font-extrabold tracking-[-0.015em] text-[var(--ink)]">
                 {displayName}
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tint)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--primary)]">
-                <SparkleIcon className="h-3 w-3" />
-                {planName}
-              </span>
+              {planName && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--tint)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--primary)]">
+                  <SparkleIcon className="h-3 w-3" />
+                  {planName}
+                </span>
+              )}
               {username &&
                 (isPublished ? (
                   <Link

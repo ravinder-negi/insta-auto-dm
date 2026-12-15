@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isBillingEnabled } from "@/lib/billing/config";
 import { getActivePlans } from "@/lib/billing/plans";
 import "./_components/home/animations.css";
 import { HomeHeader } from "./_components/home/HomeHeader";
@@ -28,7 +29,7 @@ export default async function Home() {
     redirect("/dashboard");
   }
 
-  const { plans } = await getActivePlans(supabase);
+  const plans = isBillingEnabled ? (await getActivePlans(supabase)).plans : [];
 
   return (
     <div className={homeWrapperClass} style={homeCssVars}>
@@ -43,7 +44,7 @@ export default async function Home() {
       <HomeLeadsMagnets />
       <HomeAnalytics />
       <HomeAccountsBand />
-      <HomePricing plans={plans} />
+      {isBillingEnabled && <HomePricing plans={plans} />}
       <HomeCta />
       <HomeFooter />
     </div>

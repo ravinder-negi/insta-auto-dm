@@ -3,13 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Logo } from "@/components/ui/Logo";
+import { isBillingEnabled } from "@/lib/billing/config";
 
 const NAV_LINKS = [
   { href: "/#features", label: "Features" },
   { href: "/#how", label: "How it works" },
   { href: "/#leads", label: "Lead capture" },
   { href: "/#analytics", label: "Analytics" },
-  { href: "/#pricing", label: "Pricing" },
+  ...(isBillingEnabled ? [{ href: "/#pricing", label: "Pricing" }] : []),
 ];
 
 export function HomeHeader() {

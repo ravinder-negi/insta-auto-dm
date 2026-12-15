@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/ui/Avatar";
 import { SignOutDialog } from "./SignOutDialog";
 import { useBilling } from "@/components/billing/BillingProvider";
+import { isBillingEnabled } from "@/lib/billing/config";
 import { ChevronDownIcon, SignOutIcon, SparkleIcon } from "@/components/icons";
 
 export function UserMenu({
@@ -72,18 +73,20 @@ export function UserMenu({
             </div>
           </div>
           <div className="my-1 h-px bg-black/6 dark:bg-white/8" />
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              openPlanModal();
-            }}
-            className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
-          >
-            <SparkleIcon className="h-4 w-4 text-[var(--primary)] dark:text-indigo-400" />
-            Plan &amp; billing
-          </button>
+          {isBillingEnabled && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                openPlanModal();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-zinc-700 transition-colors hover:bg-black/5 dark:text-zinc-200 dark:hover:bg-white/10"
+            >
+              <SparkleIcon className="h-4 w-4 text-[var(--primary)] dark:text-indigo-400" />
+              Plan &amp; billing
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"
