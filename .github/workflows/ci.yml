@@ -7,8 +7,8 @@ on:
     branches: [main, dev]
 
 jobs:
-  web:
-    name: Lint, Typecheck & Unit Tests
+  ci:
+    name: Lint, Typecheck & Tests
     runs-on: ubuntu-latest
 
     steps:
@@ -23,16 +23,4 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-
-  edge-functions:
-    name: Deno Edge Function Tests
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
-      - run: deno test --allow-env supabase/functions/_shared
+      - run: node --experimental-strip-types --test supabase/functions/_shared/*.test.ts
