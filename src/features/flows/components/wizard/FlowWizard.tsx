@@ -5,6 +5,7 @@ import { WizardShell, type WizardStepMeta } from "@/components/ui/WizardShell";
 import { useBilling } from "@/components/billing/BillingProvider";
 import { clampPublicReplySlots } from "@/lib/plans/limits";
 import { useInstagramMedia } from "@/lib/hooks/useInstagramMedia";
+import { isHttpsUrl } from "@/features/automation/validation";
 import type { FlowFormState, FlowStepInput } from "@/features/flows/actions";
 import type { LinkInBioOptions } from "@/types";
 import { AccountStep } from "./AccountStep";
@@ -152,7 +153,7 @@ export function FlowWizard({
 
   const stepsValid = steps.every((flowStep) => {
     if (!flowStep.message_text.trim()) return false;
-    if (flowStep.attachment_url && !/^https:\/\/\S+$/.test(flowStep.attachment_url)) return false;
+    if (flowStep.attachment_url && !isHttpsUrl(flowStep.attachment_url)) return false;
     if (
       flowStep.expects_reply &&
       flowStep.followup_enabled &&

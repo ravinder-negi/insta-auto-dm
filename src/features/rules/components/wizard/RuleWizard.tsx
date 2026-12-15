@@ -7,6 +7,7 @@ import { clampPublicReplySlots } from "@/lib/plans/limits";
 import type { LinkInBioOptions } from "@/types";
 import { WizardShell, type WizardStepMeta } from "@/components/ui/WizardShell";
 import { useInstagramMedia } from "@/lib/hooks/useInstagramMedia";
+import { isHttpsUrl } from "@/features/automation/validation";
 import { AccountStep } from "./AccountStep";
 import { KeywordStep } from "./KeywordStep";
 import { MessageStep } from "./MessageStep";
@@ -291,7 +292,7 @@ export function RuleWizard({
 
   const buttonsValid = values.dm_buttons.every(
     (button) =>
-      button.label.trim().length > 0 && /^https:\/\/\S+$/.test(button.url.trim())
+      button.label.trim().length > 0 && isHttpsUrl(button.url.trim())
   ) &&
     (values.dm_buttons.length === 0 ||
       values.dm_button_card_title.trim().length > 0);

@@ -7,20 +7,24 @@ import { getLinkInBioOptions } from "@/lib/linkInBio/getLinkInBioOptions";
 import type { DmFlowIntentMap, DmFlowStepOption, KeywordMatch, LinkInBioOptions } from "@/types";
 import type { FlowWizardInitialValues } from "@/features/flows/components/wizard/FlowWizard";
 import { isValidStepTarget } from "@/features/flows/components/wizard/stepOps";
-import { MAX_FOLLOWUP_DELAY_HOURS } from "@/features/flows/components/wizard/shared";
+import {
+  ATTACHMENT_TYPE_VALUES,
+  MAX_BUTTONS,
+  MAX_PUBLIC_REPLIES,
+  PUBLIC_REPLY_MAX_LENGTH,
+  SERVER_MAX_KEYWORDS,
+  type AttachmentTypeValue,
+} from "@/features/automation/constants";
+import {
+  flowStepsArraySchema,
+  parseJsonStringArray,
+  publicReplyMessageSchema,
+} from "@/features/automation/validation";
 
 export type FlowFormState =
   | { error: string; code?: "PLAN_LIMIT_REACHED" }
   | { ok: true }
   | undefined;
-
-const ATTACHMENT_TYPES = ["image", "video", "audio", "file"] as const;
-
-const MAX_BUTTONS = 3;
-const MAX_KEYWORDS = 200;
-// Meta's URL-button title cap is 20 chars — a longer label risks truncation
-// or rejection by Instagram's generic-template API.
-const BUTTON_LABEL_MAX_LENGTH = 20;
 
 export interface FlowStepButtonInput {
   label: string;
@@ -35,7 +39,7 @@ export interface FlowStepInput {
   intent_map: DmFlowIntentMap;
   options: DmFlowStepOption[];
   attachment_url: string | null;
-  attachment_type: (typeof ATTACHMENT_TYPES)[number] | null;
+  attachment_type: AttachmentTypeValue | null;
   followup_enabled: boolean;
   followup_delay_hours: number | null;
   followup_message: string | null;
@@ -72,37 +76,29 @@ function readFlowFields(
   const keywordMatchRaw = String(formData.get("keyword_match") ?? "specific");
   const keywordMatch: KeywordMatch = keywordMatchRaw === "any" ? "any" : "specific";
 
-  let keywords: string[] = [];
-  try {
-    keywords = JSON.parse(String(formData.get("keywords") ?? "[]"));
-  } catch {
-    return { ok: false, error: "Invalid keyword data." };
-  }
-  keywords = keywords
-    .map((keyword) => String(keyword).trim())
-    .filter(Boolean)
-    .slice(0, MAX_KEYWORDS);
+  const keywordsParsed = parseJsonStringArray(
+    String(formData.get("keywords") ?? "[]"),
+    "Invalid keyword data.",
+    SERVER_MAX_KEYWORDS
+  );
+  if (!keywordsParsed.ok) return { ok: false, error: keywordsParsed.error };
+  const keywords = keywordsParsed.items;
 
-  let excludedKeywords: string[] = [];
-  try {
-    excludedKeywords = JSON.parse(String(formData.get("excluded_keywords") ?? "[]"));
-  } catch {
-    return { ok: false, error: "Invalid excluded keyword data." };
-  }
-  excludedKeywords = excludedKeywords
-    .map((keyword) => String(keyword).trim())
-    .filter(Boolean)
-    .slice(0, MAX_KEYWORDS);
+  const excludedParsed = parseJsonStringArray(
+    String(formData.get("excluded_keywords") ?? "[]"),
+    "Invalid excluded keyword data.",
+    SERVER_MAX_KEYWORDS
+  );
+  if (!excludedParsed.ok) return { ok: false, error: excludedParsed.error };
+  const excludedKeywords = excludedParsed.items;
 
-  let publicReplyMessages: string[] = [];
-  try {
-    publicReplyMessages = JSON.parse(String(formData.get("public_reply_messages") ?? "[]"));
-  } catch {
-    return { ok: false, error: "Invalid public reply data." };
-  }
-  publicReplyMessages = publicReplyMessages
-    .map((message) => String(message).trim())
-    .filter(Boolean);
+  const repliesParsed = parseJsonStringArray(
+    String(formData.get("public_reply_messages") ?? "[]"),
+    "Invalid public reply data.",
+    MAX_PUBLIC_REPLIES
+  );
+  if (!repliesParsed.ok) return { ok: false, error: repliesParsed.error };
+  const publicReplyMessages = repliesParsed.items;
 
   if (!instagramAccountId || !name) {
     return {
@@ -125,67 +121,31 @@ function readFlowFields(
     };
   }
 
-  let steps: FlowStepInput[];
+  if (
+    sendPublicReply &&
+    publicReplyMessages.some((message) => !publicReplyMessageSchema.safeParse(message).success)
+  ) {
+    return {
+      ok: false,
+      error: `Each comment response must be ${PUBLIC_REPLY_MAX_LENGTH} characters or fewer.`,
+    };
+  }
+
+  let parsedStepsJson: unknown;
   try {
-    steps = JSON.parse(stepsRaw);
+    parsedStepsJson = JSON.parse(stepsRaw);
   } catch {
     return { ok: false, error: "Invalid step data." };
   }
 
-  if (!Array.isArray(steps) || steps.length === 0) {
-    return { ok: false, error: "A flow needs at least one step." };
+  const stepsCheck = flowStepsArraySchema.safeParse(parsedStepsJson);
+  if (!stepsCheck.success) {
+    return {
+      ok: false,
+      error: stepsCheck.error.issues[0]?.message ?? "Invalid step data.",
+    };
   }
-
-  for (const step of steps) {
-    if (!step.message_text?.trim()) {
-      return { ok: false, error: "Every step needs a message." };
-    }
-    if (step.attachment_url && !/^https:\/\/\S+$/.test(step.attachment_url)) {
-      return { ok: false, error: "Attachment URL must be a valid https:// link." };
-    }
-    if (Array.isArray(step.buttons) && step.buttons.length > 0) {
-      for (const button of step.buttons as FlowStepButtonInput[]) {
-        if (!button.label?.trim() || !/^https:\/\/\S+$/.test(button.url ?? "")) {
-          return { ok: false, error: "Every button needs a label and a valid https:// link." };
-        }
-        if (button.label.length > BUTTON_LABEL_MAX_LENGTH) {
-          return {
-            ok: false,
-            error: `Button labels must be ${BUTTON_LABEL_MAX_LENGTH} characters or fewer.`,
-          };
-        }
-      }
-    }
-    if (
-      step.expects_reply &&
-      step.followup_enabled &&
-      (!step.followup_delay_hours || step.followup_delay_hours <= 0 || !step.followup_message?.trim())
-    ) {
-      return {
-        ok: false,
-        error: "Follow-up needs both a delay (hours) and a reminder message.",
-      };
-    }
-    if (
-      step.expects_reply &&
-      step.followup_enabled &&
-      (step.followup_delay_hours ?? 0) > MAX_FOLLOWUP_DELAY_HOURS
-    ) {
-      return {
-        ok: false,
-        error: `Follow-up delays can be at most ${MAX_FOLLOWUP_DELAY_HOURS} hours.`,
-      };
-    }
-    if (
-      step.expects_reply &&
-      !step.collects_email &&
-      Array.isArray(step.options) &&
-      step.options.length > 0 &&
-      step.options.some((option: DmFlowStepOption) => !option.label?.trim())
-    ) {
-      return { ok: false, error: "Every option needs a label." };
-    }
-  }
+  const steps = stepsCheck.data;
 
   return {
     ok: true,
@@ -204,12 +164,11 @@ function readFlowFields(
         const hasOptions =
           step.expects_reply &&
           !step.collects_email &&
-          Array.isArray(step.options) &&
-          step.options.some((option: DmFlowStepOption) => option.label?.trim());
+          step.options.some((option) => option.label.trim());
 
         return {
           step_order: index + 1,
-          message_text: step.message_text.trim(),
+          message_text: step.message_text,
           expects_reply: Boolean(step.expects_reply),
           collects_email: step.expects_reply ? Boolean(step.collects_email) : false,
           intent_map: validIntentMap(
@@ -224,18 +183,18 @@ function readFlowFields(
           ),
           options: hasOptions
             ? step.options
-                .filter((option: DmFlowStepOption) => option.label?.trim())
-                .map((option: DmFlowStepOption) => ({
+                .filter((option) => option.label.trim())
+                .map((option) => ({
                   label: option.label.trim(),
                   target_step_order: isValidStepTarget(option.target_step_order, steps.length)
                     ? option.target_step_order
                     : null,
                 }))
             : [],
-          attachment_url: step.attachment_url?.trim() || null,
-          attachment_type: step.attachment_url?.trim()
-            ? (ATTACHMENT_TYPES.includes(step.attachment_type as (typeof ATTACHMENT_TYPES)[number])
-                ? step.attachment_type
+          attachment_url: step.attachment_url,
+          attachment_type: step.attachment_url
+            ? (ATTACHMENT_TYPE_VALUES.includes(step.attachment_type as AttachmentTypeValue)
+                ? (step.attachment_type as AttachmentTypeValue)
                 : "image")
             : null,
           followup_enabled: step.expects_reply ? Boolean(step.followup_enabled) : false,
@@ -243,15 +202,10 @@ function readFlowFields(
             step.expects_reply && step.followup_enabled ? step.followup_delay_hours : null,
           followup_message:
             step.expects_reply && step.followup_enabled
-              ? step.followup_message?.trim() ?? null
+              ? step.followup_message
               : null,
-          buttons: Array.isArray(step.buttons)
-            ? step.buttons.slice(0, MAX_BUTTONS).map((button) => ({
-                label: button.label.trim(),
-                url: button.url.trim(),
-              }))
-            : [],
-          button_card_title: step.button_card_title?.trim() || null,
+          buttons: step.buttons.slice(0, MAX_BUTTONS),
+          button_card_title: step.button_card_title,
         };
       }),
     },

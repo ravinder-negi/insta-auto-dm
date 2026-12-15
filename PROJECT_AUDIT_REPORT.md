@@ -55,6 +55,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 | 21 | P3/P4: Uncached Graph calls; repeated `auth.getUser()` per render | React `cache()` `getCurrentUser()` (`src/lib/auth/getCurrentUser.ts`); `next: { revalidate: 600 }`, 4 s timeout, and Bearer header (part of SEC10) in `profile.ts` / `media.ts` |
 | 27 | B8, Theme restore: Saved-form snapshot race; theme lost on soft nav | `submittedRef` snapshot on submit in `ProfileForm`, `ThemeForm`, `SocialsForm`; `DashboardShell` restores `localStorage` theme on mount |
 
+### Batch 4: done on `dev` (2026-12-15)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 9 | Q1/DUP4: Rules & Flows lacked shared Zod schemas and constants (Flows had unchecked `JSON.parse` and missing caps) | Added `src/features/automation/{constants,validation}.ts`; wired Zod validation, `DM_MAX_LENGTH`, `MAX_FLOW_STEPS`, `PUBLIC_REPLY_MAX_LENGTH`, and `isHttpsUrl` into `rules/actions.ts`, `flows/actions.ts`, and both wizards |
+
 ---
 
 ## 1. Executive summary
@@ -373,7 +379,7 @@ Ranked by impact. "Verify" = how to confirm the fix.
 | ✅ 6 | B1 Atomic `save_flow` / `save_rule` | migrations; `flows/actions.ts`, `rules/actions.ts` | M | Med | (ideally 9) | Force step-insert failure → flow unchanged |
 | ✅ 7 | B2 Step-removal target remap | `StepsStep.tsx` → `stepOps.ts`; `flows/actions.ts` | S | Low | — | Unit tests; delete middle step in UI, branches intact |
 | ✅ 8 | B4 Analytics rollups / counts | migrations; `dashboard/analytics/page.tsx`; flows analytics/executions pages | M | Low | — | Seed >1,000 views; totals correct |
-| 9 | Q1/DUP4 Shared zod schemas (automation) | `features/automation/*`, both actions + wizards | M | Med | — | Malformed payload returns validation error, not 500 |
+| ✅ 9 | Q1/DUP4 Shared zod schemas (automation) | `features/automation/*`, both actions + wizards | M | Med | — | Malformed payload returns validation error, not 500 |
 | ✅ 10 | SEC4 Upload limits + SVG | migration; 4 forms | S-M | Low | — | Direct upload of 50 MB / `.html` rejected |
 | ✅ 11 | B6 Reorder `localOrder` bug | 3 list components | S | Low | — | Drag then Move up/down moves row |
 | ✅ 12 | UI1/UI2 Broken shadows + undefined tokens | ~20 files, `globals.css` | S | Low | — | Classes present in built CSS; auth input focus ring visible |

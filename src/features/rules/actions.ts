@@ -9,6 +9,31 @@ import {
   MAX_TOTAL_DELAY_SECONDS,
   followupFromMinutes,
 } from "@/features/rules/components/wizard/shared";
+import {
+  ATTACHMENT_TYPE_VALUES,
+  BUTTON_LABEL_MAX_LENGTH,
+  CARD_SUBTITLE_MAX_LENGTH,
+  CARD_TITLE_MAX_LENGTH,
+  DM_MAX_LENGTH,
+  DM_REPEAT_DAYS,
+  KEYWORD_MATCHES,
+  MAX_BUTTONS,
+  MAX_FOLLOWUPS,
+  MAX_FOLLOWUP_DELAY_MINUTES,
+  MAX_PUBLIC_REPLIES,
+  MIN_DELAY_SECONDS,
+  PUBLIC_REPLY_MAX_LENGTH,
+  SERVER_MAX_KEYWORDS,
+  TRIGGER_TYPES,
+  type AttachmentTypeValue,
+  type AutomationTriggerType,
+} from "@/features/automation/constants";
+import {
+  automationButtonsArraySchema,
+  dedupeTrimmedList,
+  dmCopyLengthSchema,
+  isHttpsUrl,
+} from "@/features/automation/validation";
 import type { RuleWizardInitialValues } from "@/features/rules/components/wizard/RuleWizard";
 
 export type RuleFormState =
@@ -16,36 +41,10 @@ export type RuleFormState =
   | { ok: true }
   | undefined;
 
-const ATTACHMENT_TYPES = ["image", "video", "audio", "file"] as const;
+type TriggerType = AutomationTriggerType;
 
-const KEYWORD_MATCHES = ["specific", "any"] as const;
-
-const TRIGGER_TYPES = [
-  "comment_keyword",
-  "story_reply",
-  "live_comment",
-  "post_share",
-  "dm_keyword",
-] as const;
-
-/** dm_keyword: allowed values of dm_repeat_after_days (null = once). */
-const DM_REPEAT_DAYS = [1, 7, 30] as const;
-
-type TriggerType = (typeof TRIGGER_TYPES)[number];
-
-const MAX_KEYWORDS = 200;
-const MAX_PUBLIC_REPLIES = 20;
-const PUBLIC_REPLY_MAX_LENGTH = 140;
-const MAX_BUTTONS = 3;
-// Meta's URL-button title cap is 20 chars — a longer label risks truncation
-// or rejection by Instagram's generic-template API.
-const BUTTON_LABEL_MAX_LENGTH = 20;
-const CARD_TITLE_MAX_LENGTH = 80;
-const CARD_SUBTITLE_MAX_LENGTH = 80;
-const MAX_FOLLOWUPS = 3;
-const MIN_DELAY_SECONDS = 1;
+const MAX_KEYWORDS = SERVER_MAX_KEYWORDS;
 const MAX_DELAY_SECONDS = MAX_TOTAL_DELAY_SECONDS;
-const MAX_FOLLOWUP_DELAY_MINUTES = MAX_TOTAL_DELAY_SECONDS / 60;
 
 type KeywordMatch = (typeof KEYWORD_MATCHES)[number];
 
@@ -91,28 +90,13 @@ interface RuleFields {
   /** Kept in sync with public_reply_messages[0]. */
   public_reply_message: string | null;
   attachment_url: string | null;
-  attachment_type: (typeof ATTACHMENT_TYPES)[number] | null;
+  attachment_type: AttachmentTypeValue | null;
 }
 
 /** Trims, drops blanks and removes case-insensitive duplicates, keeping the
  *  casing the user typed. */
 function readList(formData: FormData, field: string, limit: number): string[] {
-  const seen = new Set<string>();
-  const values: string[] = [];
-
-  for (const raw of formData.getAll(field)) {
-    const value = String(raw).trim();
-    if (!value) continue;
-
-    const key = value.toLowerCase();
-    if (seen.has(key)) continue;
-
-    seen.add(key);
-    values.push(value);
-    if (values.length === limit) break;
-  }
-
-  return values;
+  return dedupeTrimmedList(formData.getAll(field), limit);
 }
 
 /** Buttons travel as one JSON field — they're the only nested shape in the
@@ -130,28 +114,16 @@ function readButtons(formData: FormData): RuleButton[] | { error: string } {
 
   if (!Array.isArray(parsed)) return [];
 
-  const buttons: RuleButton[] = [];
-
-  for (const entry of parsed.slice(0, MAX_BUTTONS)) {
-    const label = String((entry as RuleButton)?.label ?? "").trim();
-    const url = String((entry as RuleButton)?.url ?? "").trim();
-
-    if (!label || !url) {
-      return { error: "Every button needs a label and a link." };
-    }
-    if (label.length > BUTTON_LABEL_MAX_LENGTH) {
-      return {
-        error: `Button labels must be ${BUTTON_LABEL_MAX_LENGTH} characters or fewer.`,
-      };
-    }
-    if (!/^https:\/\/\S+$/.test(url)) {
-      return { error: "Button links must be valid https:// URLs." };
-    }
-
-    buttons.push({ label, url });
+  const checked = automationButtonsArraySchema.safeParse(parsed.slice(0, MAX_BUTTONS));
+  if (!checked.success) {
+    return {
+      error:
+        checked.error.issues[0]?.message ??
+        `Button labels must be ${BUTTON_LABEL_MAX_LENGTH} characters or fewer.`,
+    };
   }
 
-  return buttons;
+  return checked.data;
 }
 
 /** Follow-ups arrive as two parallel lists, one entry per card. */
@@ -166,6 +138,12 @@ function readFollowups(formData: FormData): RuleFollowup[] | { error: string } {
     const delayMinutes = Number(String(delays[index] ?? ""));
 
     if (!message) continue;
+
+    if (!dmCopyLengthSchema.safeParse(message).success) {
+      return {
+        error: `Follow-up messages must be ${DM_MAX_LENGTH} characters or fewer.`,
+      };
+    }
 
     if (
       !Number.isFinite(delayMinutes) ||
@@ -341,7 +319,14 @@ function readRuleFields(
     };
   }
 
-  if (defaultActionUrl && !/^https:\/\/\S+$/.test(defaultActionUrl)) {
+  if (dmMessage && !dmCopyLengthSchema.safeParse(dmMessage).success) {
+    return {
+      ok: false,
+      error: `DM message must be ${DM_MAX_LENGTH} characters or fewer.`,
+    };
+  }
+
+  if (defaultActionUrl && !isHttpsUrl(defaultActionUrl)) {
     return {
       ok: false,
       error: "The card's tap link must be a valid https:// URL.",
@@ -355,10 +340,24 @@ function readRuleFields(
     };
   }
 
+  if (collectEmail && !dmCopyLengthSchema.safeParse(emailPromptMessage).success) {
+    return {
+      ok: false,
+      error: `Email prompt must be ${DM_MAX_LENGTH} characters or fewer.`,
+    };
+  }
+
   if (requireFollow && !followPromptMessage) {
     return {
       ok: false,
       error: "Follow-prompt message is required when 'Require follow' is on.",
+    };
+  }
+
+  if (requireFollow && !dmCopyLengthSchema.safeParse(followPromptMessage).success) {
+    return {
+      ok: false,
+      error: `Follow-prompt message must be ${DM_MAX_LENGTH} characters or fewer.`,
     };
   }
 
@@ -379,14 +378,14 @@ function readRuleFields(
     };
   }
 
-  if (attachmentUrl && !/^https:\/\/\S+$/.test(attachmentUrl)) {
+  if (attachmentUrl && !isHttpsUrl(attachmentUrl)) {
     return { ok: false, error: "Attachment URL must be a valid https:// link." };
   }
 
-  const attachmentType = ATTACHMENT_TYPES.includes(
-    attachmentTypeRaw as (typeof ATTACHMENT_TYPES)[number]
+  const attachmentType = ATTACHMENT_TYPE_VALUES.includes(
+    attachmentTypeRaw as AttachmentTypeValue
   )
-    ? (attachmentTypeRaw as (typeof ATTACHMENT_TYPES)[number])
+    ? (attachmentTypeRaw as AttachmentTypeValue)
     : "image";
 
   const effectiveKeywords = effectiveKeywordMatch === "any" ? [] : keywords;

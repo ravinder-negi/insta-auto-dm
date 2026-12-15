@@ -1,45 +1,23 @@
-export const DM_MAX_LENGTH = 1000;
+export {
+  ATTACHMENT_SIZE_LIMITS,
+  ATTACHMENT_TYPES,
+  BUTTON_LABEL_MAX_LENGTH,
+  CARD_SUBTITLE_MAX_LENGTH,
+  CARD_TITLE_MAX_LENGTH,
+  DM_MAX_LENGTH,
+  MAX_BUTTONS,
+  MAX_FOLLOWUPS,
+  PUBLIC_REPLY_MAX_LENGTH,
+  PUBLIC_REPLY_SLOTS,
+  WIZARD_MAX_KEYWORDS as MAX_KEYWORDS,
+} from "@/features/automation/constants";
 
 export const DEFAULT_FOLLOW_PROMPT_MESSAGE =
   "Thanks for your comment! Follow {profile_link} first, then comment again and I'll send your link 🙌";
 
-export const PUBLIC_REPLY_MAX_LENGTH = 140;
-
-/** Auto-reply slots shown on the keyword step; one filled slot is enough. */
-export const PUBLIC_REPLY_SLOTS = 3;
-
-export const MAX_KEYWORDS = 20;
-
-export const MAX_BUTTONS = 3;
-// Meta's URL-button title cap is 20 chars — a longer label risks truncation
-// or rejection by Instagram's generic-template API.
-export const BUTTON_LABEL_MAX_LENGTH = 20;
-export const CARD_TITLE_MAX_LENGTH = 80;
-export const CARD_SUBTITLE_MAX_LENGTH = 80;
-
-export const ATTACHMENT_TYPES = [
-  { value: "image", label: "Image" },
-  { value: "video", label: "Video" },
-  { value: "audio", label: "Audio" },
-  { value: "file", label: "File (PDF)" },
-] as const;
-
-/** Instagram's own per-type caps — shown as a hint only; attachments are
- *  linked by URL here, not uploaded, so size isn't checked client-side. */
-export const ATTACHMENT_SIZE_LIMITS: Record<
-  (typeof ATTACHMENT_TYPES)[number]["value"],
-  string
-> = {
-  image: "png or jpeg, up to 8MB",
-  video: "mp4, ogg, avi, mov or webm, up to 25MB",
-  audio: "aac, m4a, wav or mp4, up to 25MB",
-  file: "pdf, up to 25MB",
-};
-
 /** Instagram renders link buttons as a card, which needs a title of its own;
  *  the DM text is sent as a separate message right before it. */
 export const DEFAULT_CARD_TITLE = "Tap the button below 👇";
-export const MAX_FOLLOWUPS = 3;
 
 export const DEFAULT_DM_MESSAGE =
   "Hey there! Thanks for commenting 🙌 Here's the link I mentioned ⬇️";
