@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { CheckIcon, ChevronDownIcon, SearchIcon } from "@/components/icons";
@@ -41,6 +41,7 @@ export function Combobox({
   className,
 }: ComboboxProps) {
   const [open, setOpen] = useState(false);
+  const listboxId = useId();
   const selected = options.find((option) => option.value === value);
 
   return (
@@ -52,6 +53,7 @@ export function Combobox({
             type="button"
             role="combobox"
             aria-expanded={open}
+            aria-controls={listboxId}
             disabled={disabled}
             className={cn(
               "flex w-full items-center justify-between gap-2 rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-left text-sm text-zinc-900 outline-none transition-all duration-200 focus:border-brand-400 focus:ring-4 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/12 dark:bg-white/5 dark:text-zinc-100 dark:focus:border-brand-400/70",
@@ -79,7 +81,7 @@ export function Combobox({
                 />
               </div>
 
-              <Command.List className="mt-1 max-h-60 overflow-y-auto">
+              <Command.List id={listboxId} className="mt-1 max-h-60 overflow-y-auto">
                 <Command.Empty className="px-3 py-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
                   {emptyText}
                 </Command.Empty>

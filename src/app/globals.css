@@ -257,15 +257,6 @@ input[type="reset"]:disabled {
   --viz-surface: #131315;
 }
 
-/* Hide the scrollbar on the filter/tab strips without losing the scroll. */
-.no-scrollbar {
-  scrollbar-width: none;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
 /* Thin, subtle scrollbar for panels that can genuinely overflow (sidebar nav,
    long forms) instead of the browser's default thick one. */
 .thin-scrollbar {
@@ -493,11 +484,6 @@ input[type="reset"]:disabled {
   }
 }
 
-.animate-gradient-shift {
-  background-size: 200% 200%;
-  animation: gradient-shift 16s ease infinite;
-}
-
 .animate-float {
   animation: float 9s ease-in-out infinite;
 }
@@ -526,17 +512,9 @@ input[type="reset"]:disabled {
   animation: pulse-soft 4s ease-in-out infinite;
 }
 
-.animate-badge-pulse {
-  animation: badge-pulse 2.4s ease-in-out infinite;
-}
-
 .animate-dash-flow {
   stroke-dasharray: 4 8;
   animation: dash-flow 3s linear infinite;
-}
-
-.animate-marquee {
-  animation: marquee 14s linear infinite;
 }
 
 @keyframes loading-bar {
@@ -568,10 +546,7 @@ input[type="reset"]:disabled {
   .animate-float-pill,
   .animate-float-pill-delayed,
   .animate-pulse-soft,
-  .animate-badge-pulse,
-  .animate-dash-flow,
-  .animate-gradient-shift,
-  .animate-marquee {
+  .animate-dash-flow {
     animation: none;
   }
 }

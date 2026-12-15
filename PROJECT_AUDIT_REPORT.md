@@ -91,6 +91,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 15 | Q2: List/toggle/delete/reorder actions threw `Error(...)` (sanitized by Next.js in production) | Added `src/lib/actions/result.ts` (`ActionResult<T>`, `actionOk`, `actionErr`, `unwrapActionResult`), updated `accounts`, `rules`, `flows`, `links`, `products`, and `lead-magnets` actions to return `ActionResult`, and updated all 6 list components |
 
+### Batch 10: done on `dev` (2026-12-15)
+
+| Finding | Fix |
+|---|---|
+| FS8, UI7, P3 a11y | Allowed `.env.example` in `.gitignore`; removed unused `.no-scrollbar`, `.animate-gradient-shift`, `.animate-badge-pulse`, `.animate-marquee` from `globals.css`; added `aria-controls` to `Combobox` and `aria-label` to `LeadMagnetCard` email input |
+
 ---
 
 ## 1. Executive summary

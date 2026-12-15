@@ -115,6 +115,7 @@ export function LeadMagnetCard({
                 <input
                   type="email"
                   name="email"
+                  aria-label="Email address"
                   required
                   placeholder="Enter your email address"
                   className={`w-full border border-black/5 bg-white py-3 pr-4 pl-10 text-sm text-[var(--ink)] shadow-sm outline-none transition-shadow placeholder:text-[var(--muted)] focus:ring-4 focus:ring-black/5 ${buttonRadiusClass}`}
