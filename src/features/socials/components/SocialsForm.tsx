@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { displayFont } from "@/lib/linkInBioTheme";
 import { CheckIcon } from "@/components/icons";
 import { useBilling } from "@/components/billing/BillingProvider";
@@ -37,6 +37,7 @@ export function SocialsForm({ socials }: { socials: ProfileSocial[] }) {
   const initialValues = useMemo(() => buildInitialValues(socials), [socials]);
   const [values, setValues] = useState<Values>(initialValues);
   const [saved, setSaved] = useState<Values>(initialValues);
+  const submittedRef = useRef<Values | null>(null);
 
   useEffect(() => {
     if (!state) return;
@@ -44,10 +45,8 @@ export function SocialsForm({ socials }: { socials: ProfileSocial[] }) {
       toast.error(state.error);
     } else {
       toast.success("Social accounts saved.");
-      // Reacting to the server action's completion, not deriving state from
-      // a render — the documented exception to "don't setState in effects".
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSaved(values);
+      setSaved(submittedRef.current ?? values);
+      submittedRef.current = null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
@@ -85,7 +84,13 @@ export function SocialsForm({ socials }: { socials: ProfileSocial[] }) {
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-6">
+    <form
+      action={formAction}
+      onSubmit={() => {
+        submittedRef.current = values;
+      }}
+      className="flex flex-col gap-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className={`m-0 ${displayFont} text-xl font-extrabold tracking-[-0.02em]`}>
           Your platforms

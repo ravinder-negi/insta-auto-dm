@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { fontVariables } from "./fonts";
-import { createClient } from "@/lib/supabase/server";
-import { buildBrandCssVars, DEFAULT_ACCENT } from "@/lib/utils/color";
+import { getAppAccentColor } from "@/lib/settings/accentColor";
+import { buildBrandCssVars } from "@/lib/utils/color";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -20,12 +20,7 @@ function brandRampStyle(accent: string) {
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const supabase = await createClient();
-  const { data: settings } = await supabase
-    .from("app_settings")
-    .select("accent_color")
-    .eq("id", 1)
-    .maybeSingle<{ accent_color: string }>();
+  const accentColor = await getAppAccentColor();
 
   return (
     <html
@@ -37,7 +32,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <style
           id="brand-color"
           dangerouslySetInnerHTML={{
-            __html: brandRampStyle(settings?.accent_color ?? DEFAULT_ACCENT),
+            __html: brandRampStyle(accentColor),
           }}
         />
         {children}

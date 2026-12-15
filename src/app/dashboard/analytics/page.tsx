@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { ArrowLeftIcon, EyeIcon, ChartIcon, LockIcon } from "@/components/icons";
 import { ManagePlanButton } from "@/components/billing/ManagePlanButton";
 import { getUserBillingContext } from "@/lib/billing/plans";
@@ -56,10 +57,7 @@ function rankedRows(
 }
 
 export default async function AnalyticsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   if (!user) {
     redirect("/login");

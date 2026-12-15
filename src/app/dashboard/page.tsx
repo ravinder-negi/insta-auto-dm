@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { currentTimestamp } from "@/lib/utils/format";
 import {
   EMPTY_ROLLUP,
@@ -34,10 +35,7 @@ type FlowLeadRow = { email: string; collected_at: string; flow_id: string; dm_fl
 type MagnetLeadRow = { email: string; created_at: string; lead_magnet_id: string; lead_magnets: { title: string } | null };
 
 export default async function DashboardHomePage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   if (!user) {
     redirect("/login");

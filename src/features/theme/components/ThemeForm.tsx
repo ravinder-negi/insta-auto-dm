@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { LinkInBioPreview, type PreviewLink } from "@/features/links/components/LinkInBioPreview";
 import { displayFont } from "@/lib/linkInBioTheme";
 import { CheckIcon, DesktopIcon, ImageIcon, LayersIcon, MobileIcon, PaletteIcon, PencilIcon } from "@/components/icons";
@@ -63,6 +63,7 @@ export function ThemeForm({
   const allowFonts = currentPlan ? Boolean(currentPlan.limits.allow_theme_fonts) : true;
   const [values, setValues] = useState<Values>(initialValues);
   const [saved, setSaved] = useState<Values>(initialValues);
+  const submittedRef = useRef<Values | null>(null);
   const [device, setDevice] = useState<"desktop" | "mobile">("mobile");
 
   const hexOk = HEX_PATTERN.test(values.brandColor);
@@ -74,10 +75,8 @@ export function ThemeForm({
       toast.error(state.error);
     } else {
       toast.success("Theme saved.");
-      // Reacting to the server action's completion, not deriving state from
-      // a render — the documented exception to "don't setState in effects".
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSaved(values);
+      setSaved(submittedRef.current ?? values);
+      submittedRef.current = null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
@@ -93,6 +92,9 @@ export function ThemeForm({
     <div className="flex flex-wrap items-start gap-7">
       <form
         action={formAction}
+        onSubmit={() => {
+          submittedRef.current = values;
+        }}
         className="flex min-w-0 flex-1 flex-col gap-6"
         style={{ flexBasis: "520px" }}
       >

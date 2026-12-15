@@ -56,6 +56,7 @@ export function ProfileForm({
 
   const [values, setValues] = useState<Values>(initialValues);
   const [saved, setSaved] = useState<Values>(initialValues);
+  const submittedRef = useRef<Values | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [copied, setCopied] = useState(false);
   const fileInputId = useId();
@@ -68,10 +69,8 @@ export function ProfileForm({
       toast.error(state.error);
     } else {
       toast.success("Profile saved.");
-      // Reacting to the server action's completion, not deriving state from
-      // a render — the documented exception to "don't setState in effects".
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSaved(values);
+      setSaved(submittedRef.current ?? values);
+      submittedRef.current = null;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
@@ -152,7 +151,13 @@ export function ProfileForm({
   const initial = (values.displayName.trim().charAt(0) || "?").toUpperCase();
 
   return (
-    <form action={formAction} className="flex w-full flex-col gap-6">
+    <form
+      action={formAction}
+      onSubmit={() => {
+        submittedRef.current = values;
+      }}
+      className="flex w-full flex-col gap-6"
+    >
       <input type="hidden" name="avatar_url" value={values.avatarUrl} />
         <input type="hidden" name="is_published" value={values.isPublished ? "on" : ""} />
 

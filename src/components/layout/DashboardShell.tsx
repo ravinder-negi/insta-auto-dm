@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   BoltIcon,
   ChevronDownIcon,
@@ -246,8 +246,25 @@ export function DashboardShell({
   // Read fresh on every render instead of mirroring into state, so there's
   // nothing to keep in sync — the toggles just force a re-render.
   const mounted = useMounted();
+  const shellRef = useRef<HTMLDivElement>(null);
   const [, bumpCollapsed] = useState(0);
   const collapsedGroups = mounted ? readCollapsedGroups() : {};
+
+  // Restore saved dashboard theme on mount (covers soft navigations from
+  // login/public pages into /dashboard as well as hard reloads).
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el) return;
+    try {
+      const saved = localStorage.getItem("theme");
+      if (saved === "dark" || saved === "light") {
+        el.classList.remove("dark", "light");
+        el.classList.add(saved);
+      }
+    } catch {
+      // Private mode / blocked storage.
+    }
+  }, []);
   const dockOpen = mounted ? readDockOpen() : true;
 
   function toggleGroup(label: string) {
@@ -380,6 +397,7 @@ export function DashboardShell({
         subscription={subscription}
       >
       <div
+        ref={shellRef}
         className="dashboard-theme relative flex h-dvh min-h-0 overflow-hidden"
         style={{ backgroundColor: "var(--background)", color: "var(--foreground)" }}
       >

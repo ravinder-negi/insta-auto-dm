@@ -1,5 +1,5 @@
 import "server-only";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface AccountToken {
@@ -14,10 +14,7 @@ export interface AccountToken {
  * service role, filtered to the current user's profile.
  */
 export async function getOwnAccountTokens(accountIds?: string[]): Promise<Map<string, AccountToken>> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) return new Map();
 
   let query = createAdminClient()

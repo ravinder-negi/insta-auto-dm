@@ -1,7 +1,7 @@
 import "server-only";
 import type { ReactElement } from "react";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { getUserBillingContext } from "@/lib/billing/plans";
 import { PlanFeatureGate } from "@/components/billing/PlanFeatureGate";
 import type { PlanFeatureKey } from "@/lib/plans/limits";
@@ -12,10 +12,7 @@ export async function checkPageFeatureAccess(
   featureKey: PlanFeatureKey,
   copy: { featureName: string; description: string }
 ): Promise<{ userId: string; gate: ReactElement | null }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
 
   if (!user) {
     redirect("/login");

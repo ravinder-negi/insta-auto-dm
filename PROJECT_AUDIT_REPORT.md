@@ -38,6 +38,23 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 
 **Still to check by hand:** Move up/down after a drag (B6) in the browser; the signup "Check your email" card with a real email (only shown if email confirmation is on).
 
+### Synced from `dev` (checked 2026-12-15, `c68796e`)
+
+- **✅ SEC7 (#18):** `instagram_accounts.profile_id` changed to `ON DELETE CASCADE` (`20261118000000_instagram_accounts_cascade_on_profile_delete.sql`), and `disconnectAccount` (`src/features/accounts/actions.ts`) unsubscribes webhooks via `unsubscribeFromWebhooks` before `delete_instagram_account_data`.
+- **✅ SEC1 (#1) follow-up:** `next` and `eslint-config-next` updated to `16.4.6` (`2b604d4`).
+- **✅ Q13:** `npm run lint` now passes with 0 errors (19 warnings); `npx tsc --noEmit` is clean.
+- **◐ Q1 / Zod schemas (#9):** `c874552` added `src/lib/validation/zod.ts` for links, products, lead magnets, profile, theme, contact, and `track-click`, but `rules` and `flows` still do not use Zod.
+- **◐ DUP2 (#23):** `5d32434` extracted `src/components/ui/SortableList.tsx` (`dnd-kit`) across all 3 list views; list state/toolbar/actions remain duplicated.
+- **◐ #27 (UI5):** `globals.css` no longer uses `:not(.light)` for `.viz` and `.thin-scrollbar`; soft-nav theme restore in `DashboardShell` and `B8` (`setSaved(values)` in profile/theme/socials forms) remain open.
+
+### Batch 3: done on `dev` (2026-12-15)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 20 | P2: Root layout `app_settings` query made every route dynamic | Cookie-free `getAppAccentColor()` cached with `unstable_cache` (`src/lib/settings/accentColor.ts`) |
+| 21 | P3/P4: Uncached Graph calls; repeated `auth.getUser()` per render | React `cache()` `getCurrentUser()` (`src/lib/auth/getCurrentUser.ts`); `next: { revalidate: 600 }`, 4 s timeout, and Bearer header (part of SEC10) in `profile.ts` / `media.ts` |
+| 27 | B8, Theme restore: Saved-form snapshot race; theme lost on soft nav | `submittedRef` snapshot on submit in `ProfileForm`, `ThemeForm`, `SocialsForm`; `DashboardShell` restores `localStorage` theme on mount |
+
 ---
 
 ## 1. Executive summary
@@ -370,16 +387,16 @@ Ranked by impact. "Verify" = how to confirm the fix.
 | 15 | Q2 `ActionResult<T>` across all actions | S-M | Low |
 | 16 | SEC5 Public insert limits / rate limit / captcha | S-M | Low |
 | ✅ 17 | SEC6 Harden `safeRedirectPath` + tests | S | Low |
-| 18 | SEC7 Orphaned accounts on profile delete | S | Low |
+| ✅ 18 | SEC7 Orphaned accounts on profile delete | S | Low |
 | ✅ 19 | SEC8 URL/color validation + DB CHECKs | S | Low |
-| 20 | P2 Cache root-layout `app_settings` query | M | Med (product decision) |
-| 21 | P3/P4 Cache Graph calls; `cache()` `getUser` | S-M | Low |
+| ✅ 20 | P2 Cache root-layout `app_settings` query | M | Med (product decision) |
+| ✅ 21 | P3/P4 Cache Graph calls; `cache()` `getUser` | S-M | Low |
 | 22 | B5 Server-side pagination & counts | M | Low |
 | 23 | DUP2/DUP3 Collections hook + action helpers | M | Low-med |
 | 24 | DUP1/DUP5/DUP6 Automation tables, wizard parts, `Modal`/`FormModal` | M | Low |
 | 25 | Split MessageStep / StepsStep / RulesTable / rules actions | M-L | Low |
 | 26 | Webhook module split (after tests) | L | Med |
-| ◐ 27 | Theme restore + UI5 scope fix; B7 ✅, B8, B9 ✅ | S | Low |
+| ✅ 27 | Theme restore + UI5 scope fix; B7 ✅, B8 ✅, B9 ✅ | S | Low |
 | 28 | Testing setup (§13 steps 1-3) + CI (lint, tsc, tests, build) | M | Low |
 | 29 | R4 stuck `processing` sweep, error checks | M | Low |
 

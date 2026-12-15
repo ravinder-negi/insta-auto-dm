@@ -2,6 +2,7 @@ import "server-only";
 
 import { headers } from "next/headers";
 import { COMPANY } from "@/lib/company";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { createClient } from "@/lib/supabase/server";
 import type { LinkInBioOptions } from "@/types";
 
@@ -20,10 +21,7 @@ function resolveHttpsOrigin(host: string | null): string {
  * one-click picking without leaving the form.
  */
 export async function getLinkInBioOptions(): Promise<LinkInBioOptions> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   if (!user) {
     return { bioPageUrl: null, links: [], products: [], leadMagnets: [] };

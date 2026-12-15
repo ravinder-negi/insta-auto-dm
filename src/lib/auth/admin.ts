@@ -1,13 +1,11 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 
 /** Returns true if the current signed-in user is in `public.admin_users`. */
 export async function isCurrentUserAdmin(): Promise<boolean> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   if (!user) return false;
 
@@ -22,10 +20,7 @@ export async function isCurrentUserAdmin(): Promise<boolean> {
 
 /** Page-level guard: redirects unauthenticated users to /login and non-admins to /dashboard. */
 export async function requireAdminPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   if (!user) {
     redirect("/login");
@@ -46,10 +41,7 @@ export async function requireAdminPage() {
 
 /** Action-level guard: throws if the caller is not an allowlisted admin. */
 export async function requireAdminUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   if (!user) {
     throw new Error("Unauthorized");

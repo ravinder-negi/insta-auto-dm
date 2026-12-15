@@ -16,9 +16,12 @@ export async function fetchMediaDetails(
   try {
     const url = new URL(`${INSTAGRAM_GRAPH_BASE_URL}/${API_VERSION}/${mediaId}`);
     url.searchParams.set("fields", "caption,media_type,media_url,thumbnail_url,permalink");
-    url.searchParams.set("access_token", accessToken);
 
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      next: { revalidate: 600 },
+      signal: AbortSignal.timeout(4000),
+    });
     if (!response.ok) return null;
 
     const data = (await response.json()) as {

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/getCurrentUser";
 import { signOut } from "@/features/auth/actions/login";
 import { DashboardShell } from "@/components/layout/DashboardShell";
 import { ReconnectBanner } from "@/components/layout/ReconnectBanner";
@@ -8,10 +9,7 @@ import { getUserBillingContext } from "@/lib/billing/plans";
 export default async function DashboardLayout({
   children,
 }: LayoutProps<"/dashboard">) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
 
   if (!user) {
     redirect("/login");

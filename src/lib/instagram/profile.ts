@@ -21,9 +21,12 @@ export async function fetchInstagramProfileStats(
       "fields",
       "profile_picture_url,followers_count,follows_count,media_count"
     );
-    url.searchParams.set("access_token", accessToken);
 
-    const response = await fetch(url, { cache: "no-store" });
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      next: { revalidate: 600 },
+      signal: AbortSignal.timeout(4000),
+    });
     if (!response.ok) return null;
 
     const data = (await response.json()) as {
