@@ -73,6 +73,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 16 | SEC5: Public insert endpoints (`contact_messages`, `profile_views`, `link_clicks`) lacked length caps and rate limits | Added DB `CHECK` length constraints (`20261215000000_public_insert_length_limits.sql`), `src/lib/rateLimit.ts`, Zod max lengths + rate limits on `submitContactMessage` and `track-click`, and referrer/UTM clamping on `recordProfileView` |
 
+### Batch 7: done on `dev` (2026-12-15)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 29 | R4: `processing` executions stuck forever on crash; post-email sends unrecorded; ignored insert errors | Added `sweep_stale_processing_executions` cron migration (`20261215010000_sweep_stale_processing_executions.sql`), recorded post-email-capture `automation_executions`, and added `logDbError` checks on webhook prompt/schedule inserts |
+
 ---
 
 ## 1. Executive summary
@@ -416,7 +422,7 @@ Ranked by impact. "Verify" = how to confirm the fix.
 | 26 | Webhook module split (after tests) | L | Med |
 | ✅ 27 | Theme restore + UI5 scope fix; B7 ✅, B8 ✅, B9 ✅ | S | Low |
 | 28 | Testing setup (§13 steps 1-3) + CI (lint, tsc, tests, build) | M | Low |
-| 29 | R4 stuck `processing` sweep, error checks | M | Low |
+| ✅ 29 | R4 stuck `processing` sweep, error checks | M | Low |
 
 ### P3 — Low
 

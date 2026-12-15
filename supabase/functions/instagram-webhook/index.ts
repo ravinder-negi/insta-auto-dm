@@ -156,6 +156,12 @@ const LIVE_SEND_MAX_DELAY_SECONDS = 10;
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
+
+function logDbError(context: string, error: { message: string } | null | undefined) {
+  if (error) {
+    console.error(`[db] ${context}:`, error.message);
+  }
+}
 const DEFAULT_CARD_TITLE = "Tap the button below 👇";
 
 /**
@@ -1101,19 +1107,25 @@ async function handleCommentChange(
       .eq("instagram_comment_id", commentId);
 
     if (isFollowPrompt) {
-      await supabaseAdmin.from("automation_follow_prompts").insert({
-        automation_rule_id: matchedRule.id,
-        commenter_instagram_id: commenterId,
-      });
+      const { error: followErr } = await supabaseAdmin
+        .from("automation_follow_prompts")
+        .insert({
+          automation_rule_id: matchedRule.id,
+          commenter_instagram_id: commenterId,
+        });
+      logDbError("comment automation_follow_prompts insert", followErr);
     }
 
     if (isEmailPrompt) {
-      await supabaseAdmin.from("automation_email_prompts").insert({
-        automation_rule_id: matchedRule.id,
-        instagram_account_id: instagramAccount.id,
-        ig_sender_id: commenterId,
-        instagram_comment_id: commentId,
-      });
+      const { error: emailErr } = await supabaseAdmin
+        .from("automation_email_prompts")
+        .insert({
+          automation_rule_id: matchedRule.id,
+          instagram_account_id: instagramAccount.id,
+          ig_sender_id: commenterId,
+          instagram_comment_id: commentId,
+        });
+      logDbError("comment automation_email_prompts insert", emailErr);
     }
 
     if (!isPrompt) {
@@ -1290,7 +1302,7 @@ async function handlePendingEmailPrompt({
   if (delaySeconds > LIVE_SEND_MAX_DELAY_SECONDS) {
     const sendAt = Date.now() + delaySeconds * 1000;
 
-    await supabaseAdmin.from("scheduled_dms").insert(
+    const { error: scheduleError } = await supabaseAdmin.from("scheduled_dms").insert(
       scheduledMessagePayloads({
         text: typedRule.dm_message,
         buttons,
@@ -1308,6 +1320,19 @@ async function handlePendingEmailPrompt({
         send_after: new Date(sendAt + index * 1000).toISOString(),
       }))
     );
+    logDbError("post-email scheduled_dms insert", scheduleError);
+
+    const { error: execError } = await supabaseAdmin
+      .from("automation_executions")
+      .insert({
+        automation_rule_id: typedRule.id,
+        instagram_account_id: instagramAccount.id,
+        commenter_instagram_id: senderId,
+        status: scheduleError ? "failed" : "scheduled",
+        dm_message: typedRule.dm_message,
+        error_message: scheduleError?.message ?? null,
+      });
+    logDbError("post-email automation_executions insert", execError);
   } else {
     if (delaySeconds > 0) {
       await sleep(delaySeconds * 1000);
@@ -1330,6 +1355,19 @@ async function handlePendingEmailPrompt({
     if (!result.success) {
       console.error("Primary DM after email capture failed:", result.error);
     }
+
+    const { error: execError } = await supabaseAdmin
+      .from("automation_executions")
+      .insert({
+        automation_rule_id: typedRule.id,
+        instagram_account_id: instagramAccount.id,
+        commenter_instagram_id: senderId,
+        status: result.success ? "sent" : "failed",
+        dm_message: typedRule.dm_message,
+        instagram_message_id: result.success ? (result.messageId ?? null) : null,
+        error_message: result.success ? null : result.error,
+      });
+    logDbError("post-email automation_executions insert", execError);
   }
 
   await scheduleFollowups({
@@ -2028,18 +2066,24 @@ async function runInboundDmRule({
       .eq("inbound_message_id", mid);
 
     if (isFollowPrompt) {
-      await supabaseAdmin.from("automation_follow_prompts").insert({
-        automation_rule_id: matchedRule.id,
-        commenter_instagram_id: senderId,
-      });
+      const { error: followErr } = await supabaseAdmin
+        .from("automation_follow_prompts")
+        .insert({
+          automation_rule_id: matchedRule.id,
+          commenter_instagram_id: senderId,
+        });
+      logDbError(`${label} automation_follow_prompts insert`, followErr);
     }
 
     if (isEmailPrompt) {
-      await supabaseAdmin.from("automation_email_prompts").insert({
-        automation_rule_id: matchedRule.id,
-        instagram_account_id: instagramAccount.id,
-        ig_sender_id: senderId,
-      });
+      const { error: emailErr } = await supabaseAdmin
+        .from("automation_email_prompts")
+        .insert({
+          automation_rule_id: matchedRule.id,
+          instagram_account_id: instagramAccount.id,
+          ig_sender_id: senderId,
+        });
+      logDbError(`${label} automation_email_prompts insert`, emailErr);
     }
 
     if (!isPrompt) {
