@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { currentTimestamp } from "@/lib/utils/format";
 import { getUserBillingContext } from "@/lib/billing/plans";
 import { PlanFeatureGate } from "@/components/billing/PlanFeatureGate";
 import { ExternalLinkIcon, PlusIcon } from "@/components/icons";
@@ -33,7 +34,7 @@ export default async function ProductsPage() {
     );
   }
 
-  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const weekAgo = new Date(currentTimestamp() - 7 * 24 * 60 * 60 * 1000).toISOString();
 
   const [{ data: profile }, { data }, { data: weeklyClicks }] = await Promise.all([
     supabase

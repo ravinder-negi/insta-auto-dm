@@ -75,15 +75,11 @@ export default async function AdminOverviewPage() {
   >[];
 
   const totalUsers = Math.max(profilesRes.count ?? 0, totalFromRpc);
-  let paidUsers = 0;
 
   const planBreakdown: OverviewPlanSummary[] = plans.map((plan) => {
     const usage = usageMap.get(plan.id);
     const activeUsers = Number(usage?.active_users ?? 0);
     const trialingUsers = Number(usage?.trialing_users ?? 0);
-    if (plan.slug !== "free") {
-      paidUsers += activeUsers;
-    }
     return {
       id: plan.id,
       name: plan.name,
@@ -94,6 +90,11 @@ export default async function AdminOverviewPage() {
       trialingUsers,
     };
   });
+
+  const paidUsers = planBreakdown.reduce(
+    (sum, plan) => sum + (plan.slug !== "free" ? plan.activeUsers : 0),
+    0
+  );
 
   return (
     <AdminOverviewClient

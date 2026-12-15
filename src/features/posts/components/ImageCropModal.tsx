@@ -89,6 +89,21 @@ export function ImageCropModal({
   const [isDragging, setIsDragging] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const openKey = open && imageSrc ? `${imageSrc}::${initialPreset}` : null;
+  const [prevOpenKey, setPrevOpenKey] = useState<string | null>(openKey);
+
+  // Reset state whenever a new image opens (render-time prop sync avoids setState-in-effect)
+  if (openKey !== prevOpenKey) {
+    setPrevOpenKey(openKey);
+    if (openKey) {
+      setPreset(initialPreset);
+      setZoom(1);
+      setOffset({ x: 0, y: 0 });
+      setNaturalSize(null);
+      setExportError(null);
+      setIsExporting(false);
+    }
+  }
 
   const imgRef = useRef<HTMLImageElement | null>(null);
   const dragStartRef = useRef<{
@@ -97,17 +112,6 @@ export function ImageCropModal({
     originX: number;
     originY: number;
   } | null>(null);
-
-  // Reset state whenever a new image opens
-  useEffect(() => {
-    if (!open || !imageSrc) return;
-    setPreset(initialPreset);
-    setZoom(1);
-    setOffset({ x: 0, y: 0 });
-    setNaturalSize(null);
-    setExportError(null);
-    setIsExporting(false);
-  }, [open, imageSrc, initialPreset]);
 
   // Escape key to close
   useEffect(() => {

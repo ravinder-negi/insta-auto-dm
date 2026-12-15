@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { checkPageFeatureAccess } from "@/lib/billing/pageGate";
 import type { AutomationExecution, InstagramAccount } from "@/types";
+import { currentTimestamp } from "@/lib/utils/format";
 import { ArrowLeftIcon, ClockIcon } from "@/components/icons";
 import { ExecutionsTable, type ExecutionRow } from "@/features/executions/components/ExecutionsTable";
 import { displayFont, linkInBioCssVars, linkInBioWrapperClass } from "@/lib/linkInBioTheme";
@@ -56,7 +57,7 @@ export default async function ExecutionsPage({
 
   const days = RANGE_DAYS[range];
   const cutoffIso =
-    days === null ? null : new Date(Date.now() - days * 86_400_000).toISOString();
+    days === null ? null : new Date(currentTimestamp() - days * 86_400_000).toISOString();
   const needle = escapeIlikePattern(query);
   const { from, to } = pageRange(page, PAGE_SIZE);
 
