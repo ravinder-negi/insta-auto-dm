@@ -283,7 +283,7 @@ export function RuleWizard({
   }
 
   const maxPublicReplies = currentPlan
-    ? clampPublicReplySlots(currentPlan.limits.max_rule_public_replies)
+    ? Math.min(3, clampPublicReplySlots(currentPlan.limits.max_rule_public_replies))
     : 3;
   const publicReplies = values.public_reply_messages
     .slice(0, maxPublicReplies)

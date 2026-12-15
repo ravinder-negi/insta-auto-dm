@@ -132,7 +132,7 @@ export function FlowWizard({
 
   const { currentPlan } = useBilling();
   const maxPublicReplies = currentPlan
-    ? clampPublicReplySlots(currentPlan.limits.max_flow_public_replies)
+    ? Math.min(3, clampPublicReplySlots(currentPlan.limits.max_flow_public_replies))
     : 3;
   const visiblePublicReplies = publicReplyMessages.slice(0, maxPublicReplies);
 

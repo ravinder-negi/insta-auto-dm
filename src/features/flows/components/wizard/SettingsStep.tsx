@@ -22,7 +22,7 @@ export function SettingsStep({
     ? Boolean(currentPlan.limits.allow_flow_public_reply)
     : true;
   const publicReplySlots = currentPlan
-    ? clampPublicReplySlots(currentPlan.limits.max_flow_public_replies)
+    ? Math.min(PUBLIC_REPLY_SLOTS, clampPublicReplySlots(currentPlan.limits.max_flow_public_replies))
     : PUBLIC_REPLY_SLOTS;
 
   function setReplyAt(index: number, message: string) {

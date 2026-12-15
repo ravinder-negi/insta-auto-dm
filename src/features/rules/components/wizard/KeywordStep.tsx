@@ -128,7 +128,7 @@ export function KeywordStep({
     ? currentPlan.limits.max_rule_excluded_keywords
     : null;
   const publicReplySlots = currentPlan
-    ? clampPublicReplySlots(currentPlan.limits.max_rule_public_replies)
+    ? Math.min(PUBLIC_REPLY_SLOTS, clampPublicReplySlots(currentPlan.limits.max_rule_public_replies))
     : PUBLIC_REPLY_SLOTS;
 
   const copy = COPY[values.trigger_type];
