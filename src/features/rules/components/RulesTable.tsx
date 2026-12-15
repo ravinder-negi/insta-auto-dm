@@ -35,6 +35,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import { useBilling } from "@/components/billing/BillingProvider";
 import { useToast } from "@/components/ui/Toast";
 import { deleteRule, deleteRules, duplicateRule, toggleRuleActive } from "@/features/rules/actions";
+import { unwrapActionResult } from "@/lib/actions/result";
 import { NewRuleButton } from "./NewRuleButton";
 import { RuleFormModal } from "./RuleFormModal";
 import { saveViewPreference } from "@/lib/viewPreference/client";
@@ -296,7 +297,7 @@ export function RulesTable({
 
   async function handleToggle(id: string, name: string, nextActive: boolean) {
     try {
-      await toggleRuleActive(id, nextActive);
+      unwrapActionResult(await toggleRuleActive(id, nextActive));
       toast.success(`"${name}" ${nextActive ? "activated" : "paused"}.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to update AutoDM."));
@@ -305,7 +306,7 @@ export function RulesTable({
 
   async function handleDuplicate(id: string, name: string) {
     try {
-      await duplicateRule(id);
+      unwrapActionResult(await duplicateRule(id));
       toast.success(`Duplicated "${name}".`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to duplicate AutoDM."));
@@ -314,7 +315,7 @@ export function RulesTable({
 
   async function handleDelete(id: string, name: string) {
     try {
-      await deleteRule(id);
+      unwrapActionResult(await deleteRule(id));
       toast.success(`"${name}" deleted.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to delete AutoDM."));
@@ -332,7 +333,7 @@ export function RulesTable({
 
   async function handleBulkDelete(ids: string[]) {
     try {
-      await deleteRules(ids);
+      unwrapActionResult(await deleteRules(ids));
       toast.success(`${ids.length} AutoDM${ids.length === 1 ? "" : "s"} deleted.`);
       setSelected(new Set());
     } catch (err) {

@@ -1,23 +1,27 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { actionErr, actionOk, type ActionResult } from "@/lib/actions/result";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkPlanLimit } from "@/lib/billing/limits";
 import { getOwnAccountTokens } from "@/lib/instagram/tokens";
 import { unsubscribeFromWebhooks } from "@/lib/instagram/webhookSubscription";
 
-export async function toggleAccountActive(id: string, isActive: boolean) {
+export async function toggleAccountActive(
+  id: string,
+  isActive: boolean
+): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    throw new Error("Not signed in.");
+    return actionErr("Not signed in.");
   }
   const limitCheck = await checkPlanLimit(user.id, "accounts", { featureOnly: true });
   if (!limitCheck.allowed) {
-    throw new Error(limitCheck.error);
+    return actionErr(limitCheck.error);
   }
 
   const { error } = await supabase
@@ -26,18 +30,19 @@ export async function toggleAccountActive(id: string, isActive: boolean) {
     .eq("id", id);
 
   if (error) {
-    throw new Error(error.message);
+    return actionErr(error.message);
   }
 
   revalidatePath("/dashboard/accounts");
+  return actionOk();
 }
 
-export async function disconnectAccount(id: string) {
+export async function disconnectAccount(id: string): Promise<ActionResult> {
   // Scoped to the signed-in user's own accounts. This is the ownership check
   // for the service-role delete below, so it must not be skipped.
   const account = (await getOwnAccountTokens([id])).get(id);
   if (!account) {
-    throw new Error("Account not found.");
+    return actionErr("Account not found.");
   }
 
   // Stop Meta delivering this account's events while the token still exists.
@@ -52,8 +57,9 @@ export async function disconnectAccount(id: string) {
   });
 
   if (error) {
-    throw new Error(error.message);
+    return actionErr(error.message);
   }
 
   revalidatePath("/dashboard/accounts");
+  return actionOk();
 }

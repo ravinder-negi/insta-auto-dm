@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { actionErr, actionOk, type ActionResult } from "@/lib/actions/result";
 import { createClient } from "@/lib/supabase/server";
 import { checkLinkPlanFeatures, checkPlanLimit } from "@/lib/billing/limits";
 import {
@@ -147,56 +148,59 @@ export async function updateLink(
   return updateLinkCore(id, formData);
 }
 
-export async function deleteLink(id: string) {
+export async function deleteLink(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("profile_links").delete().eq("id", id);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/links");
+  return actionOk();
 }
 
-export async function deleteLinks(ids: string[]) {
-  if (ids.length === 0) return;
+export async function deleteLinks(ids: string[]): Promise<ActionResult> {
+  if (ids.length === 0) return actionOk();
 
   const supabase = await createClient();
   const { error } = await supabase.from("profile_links").delete().in("id", ids);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/links");
+  return actionOk();
 }
 
-export async function toggleLinkActive(id: string, isActive: boolean) {
+export async function toggleLinkActive(id: string, isActive: boolean): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not signed in.");
+  if (!user) return actionErr("Not signed in.");
 
   const limitCheck = await checkPlanLimit(user.id, "links", { featureOnly: true });
-  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+  if (!limitCheck.allowed) return actionErr(limitCheck.error);
 
   const { error } = await supabase
     .from("profile_links")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
     .eq("id", id);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/links");
+  return actionOk();
 }
 
 /** Persists a full drag-and-drop reorder: `orderedIds` is the new top-to-bottom order. */
-export async function reorderLinks(orderedIds: string[]) {
+export async function reorderLinks(orderedIds: string[]): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not signed in.");
+  if (!user) return actionErr("Not signed in.");
 
   const limitCheck = await checkPlanLimit(user.id, "links", { featureOnly: true });
-  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+  if (!limitCheck.allowed) return actionErr(limitCheck.error);
 
   const updates = await Promise.all(
     orderedIds.map((id, index) =>
@@ -209,9 +213,10 @@ export async function reorderLinks(orderedIds: string[]) {
   );
 
   const failed = updates.find((result) => result.error);
-  if (failed?.error) throw new Error(failed.error.message);
+  if (failed?.error) return actionErr(failed.error.message);
 
   revalidatePath("/dashboard/links");
+  return actionOk();
 }
 
 export interface LinkFormData {

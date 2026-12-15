@@ -33,6 +33,7 @@ import {
 import { useBilling } from "@/components/billing/BillingProvider";
 import { useToast } from "@/components/ui/Toast";
 import { deleteFlow, deleteFlows, toggleFlowActive } from "@/features/flows/actions";
+import { unwrapActionResult } from "@/lib/actions/result";
 import type { KeywordMatch } from "@/types";
 import { FlowFormModal } from "./FlowFormModal";
 import { NewFlowButton } from "./NewFlowButton";
@@ -262,7 +263,7 @@ export function FlowsTable({
 
   async function handleToggle(id: string, name: string, nextActive: boolean) {
     try {
-      await toggleFlowActive(id, nextActive);
+      unwrapActionResult(await toggleFlowActive(id, nextActive));
       toast.success(`"${name}" ${nextActive ? "activated" : "paused"}.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to update flow."));
@@ -271,7 +272,7 @@ export function FlowsTable({
 
   async function handleDelete(id: string, name: string) {
     try {
-      await deleteFlow(id);
+      unwrapActionResult(await deleteFlow(id));
       toast.success(`"${name}" deleted.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to delete flow."));
@@ -289,7 +290,7 @@ export function FlowsTable({
 
   async function handleBulkDelete(ids: string[]) {
     try {
-      await deleteFlows(ids);
+      unwrapActionResult(await deleteFlows(ids));
       toast.success(`${ids.length} flow${ids.length === 1 ? "" : "s"} deleted.`);
       setSelected(new Set());
     } catch (err) {

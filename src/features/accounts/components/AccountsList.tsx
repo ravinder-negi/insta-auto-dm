@@ -27,6 +27,7 @@ import {
 import { useBilling } from "@/components/billing/BillingProvider";
 import { useToast } from "@/components/ui/Toast";
 import { disconnectAccount, toggleAccountActive } from "@/features/accounts/actions";
+import { unwrapActionResult } from "@/lib/actions/result";
 import type { NormalizedMediaItem } from "@/lib/instagram/insightsTypes";
 import { ConnectAccountButton } from "./ConnectAccountButton";
 import { AccountPostsGrid } from "./insights/AccountPostsGrid";
@@ -163,7 +164,7 @@ export function AccountsList({
   async function handleToggle(id: string, handle: string, nextActive: boolean) {
     setPendingToggleId(id);
     try {
-      await toggleAccountActive(id, nextActive);
+      unwrapActionResult(await toggleAccountActive(id, nextActive));
       toast.success(`@${handle} ${nextActive ? "resumed" : "paused"}.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to update account."));
@@ -174,7 +175,7 @@ export function AccountsList({
 
   async function handleDisconnect(id: string, handle: string): Promise<boolean> {
     try {
-      await disconnectAccount(id);
+      unwrapActionResult(await disconnectAccount(id));
       toast.success(`@${handle} disconnected.`);
       if (selectedId === id) setSelectedId(null);
       return true;

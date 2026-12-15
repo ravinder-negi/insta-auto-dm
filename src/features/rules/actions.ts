@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { actionErr, actionOk, type ActionResult } from "@/lib/actions/result";
 import { createClient } from "@/lib/supabase/server";
 import { checkPlanLimit, checkRulePlanFeatures } from "@/lib/billing/limits";
 import { getLinkInBioOptions } from "@/lib/linkInBio/getLinkInBioOptions";
@@ -673,41 +674,43 @@ function mapRuleFormAccounts(
   });
 }
 
-export async function deleteRule(id: string) {
+export async function deleteRule(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("automation_rules").delete().eq("id", id);
 
   if (error) {
-    throw new Error(error.message);
+    return actionErr(error.message);
   }
 
   revalidatePath("/dashboard/rules");
+  return actionOk();
 }
 
-export async function deleteRules(ids: string[]) {
-  if (ids.length === 0) return;
+export async function deleteRules(ids: string[]): Promise<ActionResult> {
+  if (ids.length === 0) return actionOk();
 
   const supabase = await createClient();
   const { error } = await supabase.from("automation_rules").delete().in("id", ids);
 
   if (error) {
-    throw new Error(error.message);
+    return actionErr(error.message);
   }
 
   revalidatePath("/dashboard/rules");
+  return actionOk();
 }
 
-export async function toggleRuleActive(id: string, isActive: boolean) {
+export async function toggleRuleActive(id: string, isActive: boolean): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    throw new Error("Not signed in.");
+    return actionErr("Not signed in.");
   }
   const limitCheck = await checkPlanLimit(user.id, "rules", { featureOnly: true });
   if (!limitCheck.allowed) {
-    throw new Error(limitCheck.error);
+    return actionErr(limitCheck.error);
   }
 
   const { error } = await supabase
@@ -716,23 +719,24 @@ export async function toggleRuleActive(id: string, isActive: boolean) {
     .eq("id", id);
 
   if (error) {
-    throw new Error(error.message);
+    return actionErr(error.message);
   }
 
   revalidatePath("/dashboard/rules");
+  return actionOk();
 }
 
-export async function duplicateRule(id: string) {
+export async function duplicateRule(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    throw new Error("Not signed in.");
+    return actionErr("Not signed in.");
   }
   const limitCheck = await checkPlanLimit(user.id, "rules");
   if (!limitCheck.allowed) {
-    throw new Error(limitCheck.error);
+    return actionErr(limitCheck.error);
   }
 
   const { data: rule, error: readError } = await supabase
@@ -744,10 +748,10 @@ export async function duplicateRule(id: string) {
     .maybeSingle();
 
   if (readError) {
-    throw new Error(readError.message);
+    return actionErr(readError.message);
   }
   if (!rule) {
-    throw new Error("AutoDM not found.");
+    return actionErr("AutoDM not found.");
   }
 
   const { data: sourceFollowups, error: followupsReadError } = await supabase
@@ -757,7 +761,7 @@ export async function duplicateRule(id: string) {
     .order("step_order");
 
   if (followupsReadError) {
-    throw new Error(followupsReadError.message);
+    return actionErr(followupsReadError.message);
   }
 
   const featureCheck = await checkRulePlanFeatures(user.id, {
@@ -778,7 +782,7 @@ export async function duplicateRule(id: string) {
     followup_count: sourceFollowups?.length ?? 0,
   });
   if (!featureCheck.allowed) {
-    throw new Error(featureCheck.error);
+    return actionErr(featureCheck.error);
   }
 
   const { data: copy, error } = await supabase
@@ -792,7 +796,7 @@ export async function duplicateRule(id: string) {
     .single();
 
   if (error) {
-    throw new Error(error.message);
+    return actionErr(error.message);
   }
 
   const followupError = sourceFollowups?.length
@@ -802,8 +806,9 @@ export async function duplicateRule(id: string) {
   if (followupError) {
     // The copy would silently be missing its follow-ups; remove it instead.
     await supabase.from("automation_rules").delete().eq("id", copy.id);
-    throw new Error(followupError);
+    return actionErr(followupError);
   }
 
   revalidatePath("/dashboard/rules");
+  return actionOk();
 }

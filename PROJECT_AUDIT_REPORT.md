@@ -85,6 +85,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 28 | Testing setup & CI | Added Vitest (`vitest.config.ts`), `typecheck`/`test` scripts in `package.json`, unit tests for `safeRedirectPath`, `stepOps`, `automation/validation`, and `pagination`, plus `.github/workflows/ci.yml` (lint, typecheck, Vitest, Deno tests) |
 
+### Batch 9: done on `dev` (2026-12-15)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 15 | Q2: List/toggle/delete/reorder actions threw `Error(...)` (sanitized by Next.js in production) | Added `src/lib/actions/result.ts` (`ActionResult<T>`, `actionOk`, `actionErr`, `unwrapActionResult`), updated `accounts`, `rules`, `flows`, `links`, `products`, and `lead-magnets` actions to return `ActionResult`, and updated all 6 list components |
+
 ---
 
 ## 1. Executive summary
@@ -414,7 +420,7 @@ Ranked by impact. "Verify" = how to confirm the fix.
 
 | # | Item | Effort | Risk |
 |---|---|---|---|
-| 15 | Q2 `ActionResult<T>` across all actions | S-M | Low |
+| ✅ 15 | Q2 `ActionResult<T>` across all actions | S-M | Low |
 | ✅ 16 | SEC5 Public insert limits / rate limit / captcha | S-M | Low |
 | ✅ 17 | SEC6 Harden `safeRedirectPath` + tests | S | Low |
 | ✅ 18 | SEC7 Orphaned accounts on profile delete | S | Low |

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { actionErr, actionOk, type ActionResult } from "@/lib/actions/result";
 import { createClient } from "@/lib/supabase/server";
 import { checkFlowPlanFeatures, checkPlanLimit } from "@/lib/billing/limits";
 import { getLinkInBioOptions } from "@/lib/linkInBio/getLinkInBioOptions";
@@ -370,28 +371,30 @@ export async function updateFlow(
   return updateFlowCore(id, formData);
 }
 
-export async function deleteFlow(id: string) {
+export async function deleteFlow(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("dm_flows").delete().eq("id", id);
 
   if (error) {
-    throw new Error(error.message);
+    return actionErr(error.message);
   }
 
   revalidatePath("/dashboard/flows");
+  return actionOk();
 }
 
-export async function deleteFlows(ids: string[]) {
-  if (ids.length === 0) return;
+export async function deleteFlows(ids: string[]): Promise<ActionResult> {
+  if (ids.length === 0) return actionOk();
 
   const supabase = await createClient();
   const { error } = await supabase.from("dm_flows").delete().in("id", ids);
 
   if (error) {
-    throw new Error(error.message);
+    return actionErr(error.message);
   }
 
   revalidatePath("/dashboard/flows");
+  return actionOk();
 }
 
 export interface FlowFormData {
@@ -502,17 +505,17 @@ function mapFlowFormAccounts(
   });
 }
 
-export async function toggleFlowActive(id: string, isActive: boolean) {
+export async function toggleFlowActive(id: string, isActive: boolean): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    throw new Error("Not signed in.");
+    return actionErr("Not signed in.");
   }
   const limitCheck = await checkPlanLimit(user.id, "flows", { featureOnly: true });
   if (!limitCheck.allowed) {
-    throw new Error(limitCheck.error);
+    return actionErr(limitCheck.error);
   }
 
   const { error } = await supabase
@@ -521,8 +524,9 @@ export async function toggleFlowActive(id: string, isActive: boolean) {
     .eq("id", id);
 
   if (error) {
-    throw new Error(error.message);
+    return actionErr(error.message);
   }
 
   revalidatePath("/dashboard/flows");
+  return actionOk();
 }

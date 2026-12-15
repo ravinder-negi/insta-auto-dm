@@ -30,6 +30,7 @@ import {
   TrashIcon,
 } from "@/components/icons";
 import { deleteLink, deleteLinks, reorderLinks, toggleLinkActive } from "@/features/links/actions";
+import { unwrapActionResult } from "@/lib/actions/result";
 import { resolveLinkVisual } from "@/features/links/linkTypeIcons";
 import { displayFont } from "@/lib/linkInBioTheme";
 import { LinkFormModal } from "@/features/links/components/LinkFormModal";
@@ -113,7 +114,7 @@ export function LinksList({
 
   async function handleToggle(id: string, title: string, nextActive: boolean) {
     try {
-      await toggleLinkActive(id, nextActive);
+      unwrapActionResult(await toggleLinkActive(id, nextActive));
       toast.success(`"${title}" ${nextActive ? "shown" : "hidden"} on your profile.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to update link."));
@@ -123,7 +124,7 @@ export function LinksList({
   async function handleDelete(id: string, title: string) {
     setDeletingId(null);
     try {
-      await deleteLink(id);
+      unwrapActionResult(await deleteLink(id));
       toast.success(`"${title}" deleted.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to delete link."));
@@ -141,7 +142,7 @@ export function LinksList({
 
   async function handleBulkDelete(ids: string[]) {
     try {
-      await deleteLinks(ids);
+      unwrapActionResult(await deleteLinks(ids));
       toast.success(`${ids.length} link${ids.length === 1 ? "" : "s"} deleted.`);
       setSelected(new Set());
     } catch (err) {
@@ -176,7 +177,7 @@ export function LinksList({
     setPendingReorders((count) => count + 1);
     reorderQueueRef.current = reorderQueueRef.current
       .catch(() => {})
-      .then(() => reorderLinks(nextIds))
+      .then(async () => unwrapActionResult(await reorderLinks(nextIds)))
       .catch((err) => {
         toast.error(errorMessage(err, "Failed to reorder link."));
         setLocalOrder(previousIds);

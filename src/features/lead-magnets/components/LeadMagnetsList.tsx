@@ -36,6 +36,7 @@ import {
   reorderLeadMagnets,
   toggleLeadMagnetActive,
 } from "@/features/lead-magnets/actions";
+import { unwrapActionResult } from "@/lib/actions/result";
 import { displayFont, linkInBioGradientFor } from "@/lib/linkInBioTheme";
 import { LeadMagnetFormModal } from "./LeadMagnetFormModal";
 import { NewLeadMagnetButton } from "./NewLeadMagnetButton";
@@ -117,7 +118,7 @@ export function LeadMagnetsList({
 
   async function handleToggle(id: string, title: string, nextActive: boolean) {
     try {
-      await toggleLeadMagnetActive(id, nextActive);
+      unwrapActionResult(await toggleLeadMagnetActive(id, nextActive));
       toast.success(`"${title}" ${nextActive ? "shown" : "hidden"} on your profile.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to update lead magnet."));
@@ -127,7 +128,7 @@ export function LeadMagnetsList({
   async function handleDelete(id: string, title: string) {
     setDeletingId(null);
     try {
-      await deleteLeadMagnet(id);
+      unwrapActionResult(await deleteLeadMagnet(id));
       toast.success(`"${title}" deleted.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to delete lead magnet."));
@@ -145,7 +146,7 @@ export function LeadMagnetsList({
 
   async function handleBulkDelete(ids: string[]) {
     try {
-      await deleteLeadMagnets(ids);
+      unwrapActionResult(await deleteLeadMagnets(ids));
       toast.success(`${ids.length} lead magnet${ids.length === 1 ? "" : "s"} deleted.`);
       setSelected(new Set());
     } catch (err) {
@@ -173,7 +174,7 @@ export function LeadMagnetsList({
     setPendingReorders((count) => count + 1);
     reorderQueueRef.current = reorderQueueRef.current
       .catch(() => {})
-      .then(() => reorderLeadMagnets(nextIds))
+      .then(async () => unwrapActionResult(await reorderLeadMagnets(nextIds)))
       .catch((err) => {
         toast.error(errorMessage(err, "Failed to reorder lead magnet."));
         setLocalOrder(previousIds);

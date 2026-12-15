@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { actionErr, actionOk, type ActionResult } from "@/lib/actions/result";
 import { createClient } from "@/lib/supabase/server";
 import { checkPlanLimit, checkProductPlanFeatures } from "@/lib/billing/limits";
 import { isHttpUrl } from "@/lib/validation/fields";
@@ -239,79 +240,83 @@ export async function updateProduct(
   return updateProductCore(id, formData);
 }
 
-export async function deleteProduct(id: string) {
+export async function deleteProduct(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("products").delete().eq("id", id);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/products");
+  return actionOk();
 }
 
-export async function deleteProducts(ids: string[]) {
-  if (ids.length === 0) return;
+export async function deleteProducts(ids: string[]): Promise<ActionResult> {
+  if (ids.length === 0) return actionOk();
 
   const supabase = await createClient();
   const { error } = await supabase.from("products").delete().in("id", ids);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/products");
+  return actionOk();
 }
 
-export async function toggleProductActive(id: string, isActive: boolean) {
+export async function toggleProductActive(id: string, isActive: boolean): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not signed in.");
+  if (!user) return actionErr("Not signed in.");
 
   const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
-  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+  if (!limitCheck.allowed) return actionErr(limitCheck.error);
 
   const { error } = await supabase
     .from("products")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
     .eq("id", id);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/products");
+  return actionOk();
 }
 
-export async function toggleProductSoldOut(id: string, isSoldOut: boolean) {
+export async function toggleProductSoldOut(id: string, isSoldOut: boolean): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not signed in.");
+  if (!user) return actionErr("Not signed in.");
 
   const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
-  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+  if (!limitCheck.allowed) return actionErr(limitCheck.error);
 
   const { error } = await supabase
     .from("products")
     .update({ is_sold_out: isSoldOut, updated_at: new Date().toISOString() })
     .eq("id", id);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/products");
+  return actionOk();
 }
 
-export async function toggleProductFeatured(id: string, isFeatured: boolean) {
+export async function toggleProductFeatured(id: string, isFeatured: boolean): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not signed in.");
+  if (!user) return actionErr("Not signed in.");
 
   const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
-  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+  if (!limitCheck.allowed) return actionErr(limitCheck.error);
 
   if (isFeatured) {
     const featureCheck = await checkProductPlanFeatures(user.id, { is_featured: true });
-    if (!featureCheck.allowed) throw new Error(featureCheck.error);
+    if (!featureCheck.allowed) return actionErr(featureCheck.error);
   }
 
   const { error } = await supabase
@@ -319,21 +324,22 @@ export async function toggleProductFeatured(id: string, isFeatured: boolean) {
     .update({ is_featured: isFeatured, updated_at: new Date().toISOString() })
     .eq("id", id);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/products");
+  return actionOk();
 }
 
 /** Persists a full drag-and-drop reorder: `orderedIds` is the new top-to-bottom order. */
-export async function reorderProducts(orderedIds: string[]) {
+export async function reorderProducts(orderedIds: string[]): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not signed in.");
+  if (!user) return actionErr("Not signed in.");
 
   const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
-  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+  if (!limitCheck.allowed) return actionErr(limitCheck.error);
 
   const updates = await Promise.all(
     orderedIds.map((id, index) =>
@@ -346,9 +352,10 @@ export async function reorderProducts(orderedIds: string[]) {
   );
 
   const failed = updates.find((result) => result.error);
-  if (failed?.error) throw new Error(failed.error.message);
+  if (failed?.error) return actionErr(failed.error.message);
 
   revalidatePath("/dashboard/products");
+  return actionOk();
 }
 
 export interface ProductFormData {

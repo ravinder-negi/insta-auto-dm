@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { actionErr, actionOk, type ActionResult } from "@/lib/actions/result";
 import { createClient } from "@/lib/supabase/server";
 import { checkPlanLimit } from "@/lib/billing/limits";
 import {
@@ -137,56 +138,59 @@ export async function updateLeadMagnet(
   return updateLeadMagnetCore(id, formData);
 }
 
-export async function deleteLeadMagnet(id: string) {
+export async function deleteLeadMagnet(id: string): Promise<ActionResult> {
   const supabase = await createClient();
   const { error } = await supabase.from("lead_magnets").delete().eq("id", id);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/lead-magnets");
+  return actionOk();
 }
 
-export async function deleteLeadMagnets(ids: string[]) {
-  if (ids.length === 0) return;
+export async function deleteLeadMagnets(ids: string[]): Promise<ActionResult> {
+  if (ids.length === 0) return actionOk();
 
   const supabase = await createClient();
   const { error } = await supabase.from("lead_magnets").delete().in("id", ids);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/lead-magnets");
+  return actionOk();
 }
 
-export async function toggleLeadMagnetActive(id: string, isActive: boolean) {
+export async function toggleLeadMagnetActive(id: string, isActive: boolean): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not signed in.");
+  if (!user) return actionErr("Not signed in.");
 
   const limitCheck = await checkPlanLimit(user.id, "lead_magnets", { featureOnly: true });
-  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+  if (!limitCheck.allowed) return actionErr(limitCheck.error);
 
   const { error } = await supabase
     .from("lead_magnets")
     .update({ is_active: isActive, updated_at: new Date().toISOString() })
     .eq("id", id);
 
-  if (error) throw new Error(error.message);
+  if (error) return actionErr(error.message);
 
   revalidatePath("/dashboard/lead-magnets");
+  return actionOk();
 }
 
 /** Persists a full drag-and-drop reorder: `orderedIds` is the new top-to-bottom order. */
-export async function reorderLeadMagnets(orderedIds: string[]) {
+export async function reorderLeadMagnets(orderedIds: string[]): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not signed in.");
+  if (!user) return actionErr("Not signed in.");
 
   const limitCheck = await checkPlanLimit(user.id, "lead_magnets", { featureOnly: true });
-  if (!limitCheck.allowed) throw new Error(limitCheck.error);
+  if (!limitCheck.allowed) return actionErr(limitCheck.error);
 
   const updates = await Promise.all(
     orderedIds.map((id, index) =>
@@ -199,9 +203,10 @@ export async function reorderLeadMagnets(orderedIds: string[]) {
   );
 
   const failed = updates.find((result) => result.error);
-  if (failed?.error) throw new Error(failed.error.message);
+  if (failed?.error) return actionErr(failed.error.message);
 
   revalidatePath("/dashboard/lead-magnets");
+  return actionOk();
 }
 
 export interface LeadMagnetFormData {

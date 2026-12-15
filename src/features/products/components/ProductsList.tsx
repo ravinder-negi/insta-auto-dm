@@ -39,6 +39,7 @@ import {
   toggleProductFeatured,
   toggleProductSoldOut,
 } from "@/features/products/actions";
+import { unwrapActionResult } from "@/lib/actions/result";
 import { formatProductPrice, getDiscountPercent } from "@/features/products/pricing";
 import { displayFont, linkInBioGradientFor } from "@/lib/linkInBioTheme";
 import { NewProductButton } from "./NewProductButton";
@@ -121,7 +122,7 @@ export function ProductsList({
 
   async function handleToggleActive(id: string, name: string, nextActive: boolean) {
     try {
-      await toggleProductActive(id, nextActive);
+      unwrapActionResult(await toggleProductActive(id, nextActive));
       toast.success(`"${name}" ${nextActive ? "shown" : "hidden"} on your profile.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to update product."));
@@ -130,7 +131,7 @@ export function ProductsList({
 
   async function handleToggleSoldOut(id: string, name: string, nextSoldOut: boolean) {
     try {
-      await toggleProductSoldOut(id, nextSoldOut);
+      unwrapActionResult(await toggleProductSoldOut(id, nextSoldOut));
       toast.success(`"${name}" marked as ${nextSoldOut ? "sold out" : "in stock"}.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to update product."));
@@ -146,7 +147,7 @@ export function ProductsList({
       return;
     }
     try {
-      await toggleProductFeatured(id, nextFeatured);
+      unwrapActionResult(await toggleProductFeatured(id, nextFeatured));
       toast.success(`"${name}" ${nextFeatured ? "featured" : "unfeatured"}.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to update product."));
@@ -156,7 +157,7 @@ export function ProductsList({
   async function handleDelete(id: string, name: string) {
     setDeletingId(null);
     try {
-      await deleteProduct(id);
+      unwrapActionResult(await deleteProduct(id));
       toast.success(`"${name}" deleted.`);
     } catch (err) {
       toast.error(errorMessage(err, "Failed to delete product."));
@@ -174,7 +175,7 @@ export function ProductsList({
 
   async function handleBulkDelete(ids: string[]) {
     try {
-      await deleteProducts(ids);
+      unwrapActionResult(await deleteProducts(ids));
       toast.success(`${ids.length} product${ids.length === 1 ? "" : "s"} deleted.`);
       setSelected(new Set());
     } catch (err) {
@@ -202,7 +203,7 @@ export function ProductsList({
     setPendingReorders((count) => count + 1);
     reorderQueueRef.current = reorderQueueRef.current
       .catch(() => {})
-      .then(() => reorderProducts(nextIds))
+      .then(async () => unwrapActionResult(await reorderProducts(nextIds)))
       .catch((err) => {
         toast.error(errorMessage(err, "Failed to reorder product."));
         setLocalOrder(previousIds);
