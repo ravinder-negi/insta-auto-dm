@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { LinkInBioRowMenu } from "@/components/ui/LinkInBioRowMenu";
 import {
@@ -12,39 +11,28 @@ import {
 import {
   ActiveToggle,
   BulkDeleteBar,
+  CollectionToolbar,
   DeleteConfirmBar,
   IconCircleButton,
   SelectBox,
   StatusBadgePill,
-  StatusChip,
 } from "@/components/ui/LinkInBioCollection";
 import {
-  GridIcon,
   GripIcon,
   LinkIcon,
-  ListIcon,
   PencilIcon,
   PlusIcon,
-  SearchIcon,
   StarIcon,
   TrashIcon,
 } from "@/components/icons";
 import { deleteLink, deleteLinks, reorderLinks, toggleLinkActive } from "@/features/links/actions";
-import { unwrapActionResult } from "@/lib/actions/result";
+import { useCollectionManager, type CollectionViewMode } from "@/lib/hooks/useCollectionManager";
 import { resolveLinkVisual } from "@/features/links/linkTypeIcons";
 import { displayFont } from "@/lib/linkInBioTheme";
 import { LinkFormModal } from "@/features/links/components/LinkFormModal";
 import { NewLinkButton } from "@/features/links/components/NewLinkButton";
 import type { ProfileLink } from "@/types";
-import { saveViewPreference } from "@/lib/viewPreference/client";
 import { VIEW_PREFERENCE_KEYS } from "@/lib/viewPreference/keys";
-
-function errorMessage(err: unknown, fallback: string) {
-  return err instanceof Error ? err.message : fallback;
-}
-
-type ViewMode = "grid" | "list";
-type StatusFilter = "all" | "active" | "hidden";
 
 const VIEW_STORAGE_KEY = VIEW_PREFERENCE_KEYS.links;
 
@@ -64,207 +52,69 @@ export function LinksList({
 }: {
   links: ProfileLink[];
   brandColor: string;
-  initialView?: ViewMode;
+  initialView?: CollectionViewMode;
 }) {
   const toast = useToast();
   const router = useRouter();
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [editLinkId, setEditLinkId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [localOrder, setLocalOrder] = useState<string[] | null>(null);
-  const [pendingReorders, setPendingReorders] = useState(0);
-  const reorderQueueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const [view, setView] = useState<ViewMode>(initialView);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-
-
-  function handleViewChange(next: ViewMode) {
-    setView(next);
-    saveViewPreference(VIEW_STORAGE_KEY, next);
-  }
-
-  const order = useMemo(() => {
-    if (!localOrder) return links;
-    const byId = new Map(links.map((link) => [link.id, link]));
-    const reordered = localOrder.map((id) => byId.get(id)).filter((link): link is ProfileLink => Boolean(link));
-    const missing = links.filter((link) => !localOrder.includes(link.id));
-    return [...reordered, ...missing];
-  }, [links, localOrder]);
-
-  const counts = useMemo(
-    () => ({
-      all: order.length,
-      active: order.filter((link) => link.is_active).length,
-      hidden: order.filter((link) => !link.is_active).length,
-    }),
-    [order]
-  );
-
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return order.filter((link) => {
-      if (statusFilter === "active" && !link.is_active) return false;
-      if (statusFilter === "hidden" && link.is_active) return false;
-      if (!query) return true;
-      return `${link.title} ${link.url}`.toLowerCase().includes(query);
-    });
-  }, [order, search, statusFilter]);
-
-  async function handleToggle(id: string, title: string, nextActive: boolean) {
-    try {
-      unwrapActionResult(await toggleLinkActive(id, nextActive));
-      toast.success(`"${title}" ${nextActive ? "shown" : "hidden"} on your profile.`);
-    } catch (err) {
-      toast.error(errorMessage(err, "Failed to update link."));
-    }
-  }
-
-  async function handleDelete(id: string, title: string) {
-    setDeletingId(null);
-    try {
-      unwrapActionResult(await deleteLink(id));
-      toast.success(`"${title}" deleted.`);
-    } catch (err) {
-      toast.error(errorMessage(err, "Failed to delete link."));
-    }
-  }
-
-  function toggleSelected(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  async function handleBulkDelete(ids: string[]) {
-    try {
-      unwrapActionResult(await deleteLinks(ids));
-      toast.success(`${ids.length} link${ids.length === 1 ? "" : "s"} deleted.`);
-      setSelected(new Set());
-    } catch (err) {
-      toast.error(errorMessage(err, "Failed to delete links."));
-    }
-  }
-
-  // Move up/down goes through the same local-order + queued save as drag and
-  // drop. It used to swap positions on the server only, which the list never
-  // showed once a drag had set localOrder.
-  function handleMove(id: string, direction: "up" | "down") {
-    const index = order.findIndex((link) => link.id === id);
-    const neighbor = direction === "up" ? index - 1 : index + 1;
-    if (index === -1 || neighbor < 0 || neighbor >= order.length) return;
-
-    const nextIds = order.map((link) => link.id);
-    [nextIds[index], nextIds[neighbor]] = [nextIds[neighbor], nextIds[index]];
-    saveOrder(nextIds);
-  }
+  const {
+    search,
+    setSearch,
+    statusFilter,
+    setStatusFilter,
+    editId: editLinkId,
+    setEditId: setEditLinkId,
+    deletingId,
+    setDeletingId,
+    view,
+    handleViewChange,
+    counts,
+    filtered,
+    pendingReorders,
+    selected,
+    setSelected,
+    selectedIds,
+    allSelected,
+    toggleSelected,
+    handleToggleActive: handleToggle,
+    handleDelete,
+    handleBulkDelete,
+    saveOrder,
+    handleMove,
+    isEmptyCollection,
+    isEmptyFiltered,
+  } = useCollectionManager({
+    items: links,
+    initialView,
+    viewStorageKey: VIEW_STORAGE_KEY,
+    matchesSearch: (link, query) => `${link.title} ${link.url}`.toLowerCase().includes(query),
+    actions: {
+      toggleActive: toggleLinkActive,
+      remove: deleteLink,
+      removeMany: deleteLinks,
+      reorder: reorderLinks,
+    },
+    labels: { singular: "link", plural: "links" },
+  });
 
   function handleCopy(url: string) {
     navigator.clipboard.writeText(url);
     toast.info("URL copied.");
   }
 
-  function saveOrder(nextIds: string[]) {
-    const previousIds = order.map((link) => link.id);
-    setLocalOrder(nextIds);
-
-    // Requests are chained (not fired in parallel) so a slow response can't land
-    // after a later drop and stomp its order in the database.
-    setPendingReorders((count) => count + 1);
-    reorderQueueRef.current = reorderQueueRef.current
-      .catch(() => {})
-      .then(async () => unwrapActionResult(await reorderLinks(nextIds)))
-      .catch((err) => {
-        toast.error(errorMessage(err, "Failed to reorder link."));
-        setLocalOrder(previousIds);
-      })
-      .finally(() => setPendingReorders((count) => count - 1));
-  }
-
-  // Only links still on the page count — a filter change or a delete
-  // elsewhere can leave stale ids in the set.
-  const selectedIds = filtered.filter((link) => selected.has(link.id)).map((link) => link.id);
-  const allSelected = filtered.length > 0 && selectedIds.length === filtered.length;
-
-  const isEmptyCollection = links.length === 0;
-  const isEmptyFiltered = !isEmptyCollection && filtered.length === 0;
-
   return (
     <div className="flex flex-col gap-5">
-      {/* chips + toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3.5">
-        <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2.5">
-          <StatusChip
-            label="All"
-            dot="var(--neutral-dot)"
-            count={counts.all}
-            active={statusFilter === "all"}
-            onClick={() => setStatusFilter("all")}
-          />
-          <StatusChip
-            label="Active"
-            dot="var(--success)"
-            count={counts.active}
-            active={statusFilter === "active"}
-            onClick={() => setStatusFilter("active")}
-          />
-          <StatusChip
-            label="Hidden"
-            dot="var(--neutral-dot)"
-            count={counts.hidden}
-            active={statusFilter === "hidden"}
-            onClick={() => setStatusFilter("hidden")}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {pendingReorders > 0 && (
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)]">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--line)] border-t-[var(--muted)]" />
-              Saving order…
-            </span>
-          )}
-          <div className="focus-within:border-[var(--accent)] focus-within:ring-4 focus-within:ring-[var(--accent)]/15 flex min-w-[200px] items-center gap-2.5 rounded-full border-[1.5px] border-[var(--line)] bg-white px-4 transition-colors">
-            <SearchIcon className="h-[18px] w-[18px] shrink-0 text-[var(--muted)]" />
-            <input
-              type="search"
-              aria-label="Search links"
-              placeholder="Search links"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="min-h-[46px] w-full border-0 bg-transparent outline-none placeholder:text-[var(--muted)]"
-            />
-          </div>
-          <div className="inline-flex rounded-full border-[1.5px] border-[var(--line)] bg-white p-1">
-            <button
-              type="button"
-              aria-label="Grid view"
-              aria-pressed={view === "grid"}
-              onClick={() => handleViewChange("grid")}
-              className={`flex h-[38px] w-[42px] items-center justify-center rounded-full transition-colors ${
-                view === "grid" ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]"
-              }`}
-            >
-              <GridIcon className="h-[18px] w-[18px]" />
-            </button>
-            <button
-              type="button"
-              aria-label="List view"
-              aria-pressed={view === "list"}
-              onClick={() => handleViewChange("list")}
-              className={`flex h-[38px] w-[42px] items-center justify-center rounded-full transition-colors ${
-                view === "list" ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]"
-              }`}
-            >
-              <ListIcon className="h-[18px] w-[18px]" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <CollectionToolbar
+        counts={counts}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        pendingReorders={pendingReorders}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search links"
+        view={view}
+        onViewChange={handleViewChange}
+      />
 
       {selectedIds.length > 0 && (
         <BulkDeleteBar

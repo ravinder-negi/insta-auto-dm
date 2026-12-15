@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/ui/Toast";
 import { LinkInBioRowMenu } from "@/components/ui/LinkInBioRowMenu";
 import {
@@ -13,21 +12,18 @@ import {
 import {
   ActiveToggle,
   BulkDeleteBar,
+  CollectionToolbar,
   DeleteConfirmBar,
   IconCircleButton,
   SelectBox,
   StatusBadgePill,
-  StatusChip,
 } from "@/components/ui/LinkInBioCollection";
 import {
   DocumentIcon,
   GiftIcon,
-  GridIcon,
   GripIcon,
-  ListIcon,
   PencilIcon,
   PlusIcon,
-  SearchIcon,
   TrashIcon,
 } from "@/components/icons";
 import {
@@ -36,11 +32,10 @@ import {
   reorderLeadMagnets,
   toggleLeadMagnetActive,
 } from "@/features/lead-magnets/actions";
-import { unwrapActionResult } from "@/lib/actions/result";
+import { useCollectionManager, type CollectionViewMode } from "@/lib/hooks/useCollectionManager";
 import { displayFont, linkInBioGradientFor } from "@/lib/linkInBioTheme";
 import { LeadMagnetFormModal } from "./LeadMagnetFormModal";
 import { NewLeadMagnetButton } from "./NewLeadMagnetButton";
-import { saveViewPreference } from "@/lib/viewPreference/client";
 import { VIEW_PREFERENCE_KEYS } from "@/lib/viewPreference/keys";
 
 export interface LeadMagnetRow {
@@ -52,13 +47,6 @@ export interface LeadMagnetRow {
   leadCount: number;
 }
 
-function errorMessage(err: unknown, fallback: string) {
-  return err instanceof Error ? err.message : fallback;
-}
-
-type ViewMode = "grid" | "list";
-type StatusFilter = "all" | "active" | "hidden";
-
 const VIEW_STORAGE_KEY = VIEW_PREFERENCE_KEYS.leadMagnets;
 
 export function LeadMagnetsList({
@@ -66,202 +54,64 @@ export function LeadMagnetsList({
   initialView = "grid",
 }: {
   leadMagnets: LeadMagnetRow[];
-  initialView?: ViewMode;
+  initialView?: CollectionViewMode;
 }) {
-  const toast = useToast();
   const router = useRouter();
+  const toast = useToast();
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [editMagnetId, setEditMagnetId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [localOrder, setLocalOrder] = useState<string[] | null>(null);
-  const [pendingReorders, setPendingReorders] = useState(0);
-  const reorderQueueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const [view, setView] = useState<ViewMode>(initialView);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-
-
-  function handleViewChange(next: ViewMode) {
-    setView(next);
-    saveViewPreference(VIEW_STORAGE_KEY, next);
-  }
-
-  const order = useMemo(() => {
-    if (!localOrder) return leadMagnets;
-    const byId = new Map(leadMagnets.map((magnet) => [magnet.id, magnet]));
-    const reordered = localOrder
-      .map((id) => byId.get(id))
-      .filter((magnet): magnet is LeadMagnetRow => Boolean(magnet));
-    const missing = leadMagnets.filter((magnet) => !localOrder.includes(magnet.id));
-    return [...reordered, ...missing];
-  }, [leadMagnets, localOrder]);
-
-  const counts = useMemo(
-    () => ({
-      all: order.length,
-      active: order.filter((magnet) => magnet.is_active).length,
-      hidden: order.filter((magnet) => !magnet.is_active).length,
-    }),
-    [order]
-  );
-
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return order.filter((magnet) => {
-      if (statusFilter === "active" && !magnet.is_active) return false;
-      if (statusFilter === "hidden" && magnet.is_active) return false;
-      if (!query) return true;
-      return magnet.title.toLowerCase().includes(query);
-    });
-  }, [order, search, statusFilter]);
-
-  async function handleToggle(id: string, title: string, nextActive: boolean) {
-    try {
-      unwrapActionResult(await toggleLeadMagnetActive(id, nextActive));
-      toast.success(`"${title}" ${nextActive ? "shown" : "hidden"} on your profile.`);
-    } catch (err) {
-      toast.error(errorMessage(err, "Failed to update lead magnet."));
-    }
-  }
-
-  async function handleDelete(id: string, title: string) {
-    setDeletingId(null);
-    try {
-      unwrapActionResult(await deleteLeadMagnet(id));
-      toast.success(`"${title}" deleted.`);
-    } catch (err) {
-      toast.error(errorMessage(err, "Failed to delete lead magnet."));
-    }
-  }
-
-  function toggleSelected(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  async function handleBulkDelete(ids: string[]) {
-    try {
-      unwrapActionResult(await deleteLeadMagnets(ids));
-      toast.success(`${ids.length} lead magnet${ids.length === 1 ? "" : "s"} deleted.`);
-      setSelected(new Set());
-    } catch (err) {
-      toast.error(errorMessage(err, "Failed to delete lead magnets."));
-    }
-  }
-
-  // Move up/down goes through the same local-order + queued save as drag and
-  // drop. It used to swap positions on the server only, which the list never
-  // showed once a drag had set localOrder.
-  function handleMove(id: string, direction: "up" | "down") {
-    const index = order.findIndex((magnet) => magnet.id === id);
-    const neighbor = direction === "up" ? index - 1 : index + 1;
-    if (index === -1 || neighbor < 0 || neighbor >= order.length) return;
-
-    const nextIds = order.map((magnet) => magnet.id);
-    [nextIds[index], nextIds[neighbor]] = [nextIds[neighbor], nextIds[index]];
-    saveOrder(nextIds);
-  }
-
-  function saveOrder(nextIds: string[]) {
-    const previousIds = order.map((magnet) => magnet.id);
-    setLocalOrder(nextIds);
-
-    setPendingReorders((count) => count + 1);
-    reorderQueueRef.current = reorderQueueRef.current
-      .catch(() => {})
-      .then(async () => unwrapActionResult(await reorderLeadMagnets(nextIds)))
-      .catch((err) => {
-        toast.error(errorMessage(err, "Failed to reorder lead magnet."));
-        setLocalOrder(previousIds);
-      })
-      .finally(() => setPendingReorders((count) => count - 1));
-  }
-
-  // Only lead magnets still on the page count — a filter change or a delete
-  // elsewhere can leave stale ids in the set.
-  const selectedIds = filtered.filter((magnet) => selected.has(magnet.id)).map((magnet) => magnet.id);
-  const allSelected = filtered.length > 0 && selectedIds.length === filtered.length;
-
-  const isEmptyCollection = leadMagnets.length === 0;
-  const isEmptyFiltered = !isEmptyCollection && filtered.length === 0;
+  const {
+    search,
+    setSearch,
+    statusFilter,
+    setStatusFilter,
+    editId: editMagnetId,
+    setEditId: setEditMagnetId,
+    deletingId,
+    setDeletingId,
+    view,
+    handleViewChange,
+    counts,
+    filtered,
+    pendingReorders,
+    selected,
+    setSelected,
+    selectedIds,
+    allSelected,
+    toggleSelected,
+    handleToggleActive: handleToggle,
+    handleDelete,
+    handleBulkDelete,
+    saveOrder,
+    handleMove,
+    isEmptyCollection,
+    isEmptyFiltered,
+  } = useCollectionManager({
+    items: leadMagnets,
+    initialView,
+    viewStorageKey: VIEW_STORAGE_KEY,
+    matchesSearch: (magnet, query) => magnet.title.toLowerCase().includes(query),
+    actions: {
+      toggleActive: toggleLeadMagnetActive,
+      remove: deleteLeadMagnet,
+      removeMany: deleteLeadMagnets,
+      reorder: reorderLeadMagnets,
+    },
+    labels: { singular: "lead magnet", plural: "lead magnets" },
+  });
 
   return (
     <div className="flex flex-col gap-5">
-      {/* chips + toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3.5">
-        <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2.5">
-          <StatusChip
-            label="All"
-            dot="var(--neutral-dot)"
-            count={counts.all}
-            active={statusFilter === "all"}
-            onClick={() => setStatusFilter("all")}
-          />
-          <StatusChip
-            label="Active"
-            dot="var(--success)"
-            count={counts.active}
-            active={statusFilter === "active"}
-            onClick={() => setStatusFilter("active")}
-          />
-          <StatusChip
-            label="Hidden"
-            dot="var(--neutral-dot)"
-            count={counts.hidden}
-            active={statusFilter === "hidden"}
-            onClick={() => setStatusFilter("hidden")}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {pendingReorders > 0 && (
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)]">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--line)] border-t-[var(--muted)]" />
-              Saving order…
-            </span>
-          )}
-          <div className="focus-within:border-[var(--accent)] focus-within:ring-4 focus-within:ring-[var(--accent)]/15 flex min-w-[200px] items-center gap-2.5 rounded-full border-[1.5px] border-[var(--line)] bg-white px-4 transition-colors">
-            <SearchIcon className="h-[18px] w-[18px] shrink-0 text-[var(--muted)]" />
-            <input
-              type="search"
-              aria-label="Search lead magnets"
-              placeholder="Search lead magnets"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="min-h-[46px] w-full border-0 bg-transparent outline-none placeholder:text-[var(--muted)]"
-            />
-          </div>
-          <div className="inline-flex rounded-full border-[1.5px] border-[var(--line)] bg-white p-1">
-            <button
-              type="button"
-              aria-label="Grid view"
-              aria-pressed={view === "grid"}
-              onClick={() => handleViewChange("grid")}
-              className={`flex h-[38px] w-[42px] items-center justify-center rounded-full transition-colors ${
-                view === "grid" ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]"
-              }`}
-            >
-              <GridIcon className="h-[18px] w-[18px]" />
-            </button>
-            <button
-              type="button"
-              aria-label="List view"
-              aria-pressed={view === "list"}
-              onClick={() => handleViewChange("list")}
-              className={`flex h-[38px] w-[42px] items-center justify-center rounded-full transition-colors ${
-                view === "list" ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]"
-              }`}
-            >
-              <ListIcon className="h-[18px] w-[18px]" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <CollectionToolbar
+        counts={counts}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        pendingReorders={pendingReorders}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search lead magnets"
+        view={view}
+        onViewChange={handleViewChange}
+      />
 
       {selectedIds.length > 0 && (
         <BulkDeleteBar

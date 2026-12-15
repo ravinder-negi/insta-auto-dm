@@ -2,7 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { actionErr, actionOk, type ActionResult } from "@/lib/actions/result";
+import { type ActionResult } from "@/lib/actions/result";
+import {
+  deleteCollectionItem,
+  deleteCollectionItems,
+  reorderCollectionItems,
+  toggleCollectionItemField,
+} from "@/lib/collection/actions";
 import { createClient } from "@/lib/supabase/server";
 import { checkLinkPlanFeatures, checkPlanLimit } from "@/lib/billing/limits";
 import {
@@ -149,74 +155,32 @@ export async function updateLink(
 }
 
 export async function deleteLink(id: string): Promise<ActionResult> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("profile_links").delete().eq("id", id);
-
-  if (error) return actionErr(error.message);
-
-  revalidatePath("/dashboard/links");
-  return actionOk();
+  return deleteCollectionItem({ table: "profile_links", path: "/dashboard/links", id });
 }
 
 export async function deleteLinks(ids: string[]): Promise<ActionResult> {
-  if (ids.length === 0) return actionOk();
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("profile_links").delete().in("id", ids);
-
-  if (error) return actionErr(error.message);
-
-  revalidatePath("/dashboard/links");
-  return actionOk();
+  return deleteCollectionItems({ table: "profile_links", path: "/dashboard/links", ids });
 }
 
 export async function toggleLinkActive(id: string, isActive: boolean): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return actionErr("Not signed in.");
-
-  const limitCheck = await checkPlanLimit(user.id, "links", { featureOnly: true });
-  if (!limitCheck.allowed) return actionErr(limitCheck.error);
-
-  const { error } = await supabase
-    .from("profile_links")
-    .update({ is_active: isActive, updated_at: new Date().toISOString() })
-    .eq("id", id);
-
-  if (error) return actionErr(error.message);
-
-  revalidatePath("/dashboard/links");
-  return actionOk();
+  return toggleCollectionItemField({
+    table: "profile_links",
+    path: "/dashboard/links",
+    feature: "links",
+    id,
+    field: "is_active",
+    value: isActive,
+  });
 }
 
 /** Persists a full drag-and-drop reorder: `orderedIds` is the new top-to-bottom order. */
 export async function reorderLinks(orderedIds: string[]): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return actionErr("Not signed in.");
-
-  const limitCheck = await checkPlanLimit(user.id, "links", { featureOnly: true });
-  if (!limitCheck.allowed) return actionErr(limitCheck.error);
-
-  const updates = await Promise.all(
-    orderedIds.map((id, index) =>
-      supabase
-        .from("profile_links")
-        .update({ position: index })
-        .eq("id", id)
-        .eq("profile_id", user.id)
-    )
-  );
-
-  const failed = updates.find((result) => result.error);
-  if (failed?.error) return actionErr(failed.error.message);
-
-  revalidatePath("/dashboard/links");
-  return actionOk();
+  return reorderCollectionItems({
+    table: "profile_links",
+    path: "/dashboard/links",
+    feature: "links",
+    orderedIds,
+  });
 }
 
 export interface LinkFormData {

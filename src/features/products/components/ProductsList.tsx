@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
 import { useBilling } from "@/components/billing/BillingProvider";
 import { useToast } from "@/components/ui/Toast";
 import { LinkInBioRowMenu } from "@/components/ui/LinkInBioRowMenu";
@@ -13,20 +12,17 @@ import {
 import {
   ActiveToggle,
   BulkDeleteBar,
+  CollectionToolbar,
   DeleteConfirmBar,
   IconCircleButton,
   SelectBox,
   StatusBadgePill,
-  StatusChip,
 } from "@/components/ui/LinkInBioCollection";
 import {
-  GridIcon,
   GripIcon,
-  ListIcon,
   LockIcon,
   PencilIcon,
   PlusIcon,
-  SearchIcon,
   ShoppingBagIcon,
   StarIcon,
   TrashIcon,
@@ -40,20 +36,17 @@ import {
   toggleProductSoldOut,
 } from "@/features/products/actions";
 import { unwrapActionResult } from "@/lib/actions/result";
+import {
+  collectionErrorMessage,
+  useCollectionManager,
+  type CollectionViewMode,
+} from "@/lib/hooks/useCollectionManager";
 import { formatProductPrice, getDiscountPercent } from "@/features/products/pricing";
 import { displayFont, linkInBioGradientFor } from "@/lib/linkInBioTheme";
 import { NewProductButton } from "./NewProductButton";
 import { ProductFormModal } from "./ProductFormModal";
 import type { Product } from "@/types";
-import { saveViewPreference } from "@/lib/viewPreference/client";
 import { VIEW_PREFERENCE_KEYS } from "@/lib/viewPreference/keys";
-
-function errorMessage(err: unknown, fallback: string) {
-  return err instanceof Error ? err.message : fallback;
-}
-
-type ViewMode = "grid" | "list";
-type StatusFilter = "all" | "active" | "hidden";
 
 const VIEW_STORAGE_KEY = VIEW_PREFERENCE_KEYS.products;
 
@@ -67,7 +60,7 @@ export function ProductsList({
   weeklyClicks = {},
 }: {
   products: Product[];
-  initialView?: ViewMode;
+  initialView?: CollectionViewMode;
   weeklyClicks?: Record<string, number>;
 }) {
   const toast = useToast();
@@ -75,66 +68,52 @@ export function ProductsList({
   const { currentPlan, openPlanModal } = useBilling();
   const allowFeatured = currentPlan ? Boolean(currentPlan.limits.allow_product_featured) : true;
 
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [editProductId, setEditProductId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [localOrder, setLocalOrder] = useState<string[] | null>(null);
-  const [pendingReorders, setPendingReorders] = useState(0);
-  const reorderQueueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const [view, setView] = useState<ViewMode>(initialView);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-
-
-  function handleViewChange(next: ViewMode) {
-    setView(next);
-    saveViewPreference(VIEW_STORAGE_KEY, next);
-  }
-
-  const order = useMemo(() => {
-    if (!localOrder) return products;
-    const byId = new Map(products.map((product) => [product.id, product]));
-    const reordered = localOrder
-      .map((id) => byId.get(id))
-      .filter((product): product is Product => Boolean(product));
-    const missing = products.filter((product) => !localOrder.includes(product.id));
-    return [...reordered, ...missing];
-  }, [products, localOrder]);
-
-  const counts = useMemo(
-    () => ({
-      all: order.length,
-      active: order.filter((product) => product.is_active).length,
-      hidden: order.filter((product) => !product.is_active).length,
-    }),
-    [order]
-  );
-
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return order.filter((product) => {
-      if (statusFilter === "active" && !product.is_active) return false;
-      if (statusFilter === "hidden" && product.is_active) return false;
-      if (!query) return true;
-      return product.name.toLowerCase().includes(query);
-    });
-  }, [order, search, statusFilter]);
-
-  async function handleToggleActive(id: string, name: string, nextActive: boolean) {
-    try {
-      unwrapActionResult(await toggleProductActive(id, nextActive));
-      toast.success(`"${name}" ${nextActive ? "shown" : "hidden"} on your profile.`);
-    } catch (err) {
-      toast.error(errorMessage(err, "Failed to update product."));
-    }
-  }
+  const {
+    search,
+    setSearch,
+    statusFilter,
+    setStatusFilter,
+    editId: editProductId,
+    setEditId: setEditProductId,
+    deletingId,
+    setDeletingId,
+    view,
+    handleViewChange,
+    counts,
+    filtered,
+    pendingReorders,
+    selected,
+    setSelected,
+    selectedIds,
+    allSelected,
+    toggleSelected,
+    handleToggleActive,
+    handleDelete,
+    handleBulkDelete,
+    saveOrder,
+    handleMove,
+    isEmptyCollection,
+    isEmptyFiltered,
+  } = useCollectionManager({
+    items: products,
+    initialView,
+    viewStorageKey: VIEW_STORAGE_KEY,
+    matchesSearch: (product, query) => product.name.toLowerCase().includes(query),
+    actions: {
+      toggleActive: toggleProductActive,
+      remove: deleteProduct,
+      removeMany: deleteProducts,
+      reorder: reorderProducts,
+    },
+    labels: { singular: "product", plural: "products" },
+  });
 
   async function handleToggleSoldOut(id: string, name: string, nextSoldOut: boolean) {
     try {
       unwrapActionResult(await toggleProductSoldOut(id, nextSoldOut));
       toast.success(`"${name}" marked as ${nextSoldOut ? "sold out" : "in stock"}.`);
     } catch (err) {
-      toast.error(errorMessage(err, "Failed to update product."));
+      toast.error(collectionErrorMessage(err, "Failed to update product."));
     }
   }
 
@@ -150,147 +129,23 @@ export function ProductsList({
       unwrapActionResult(await toggleProductFeatured(id, nextFeatured));
       toast.success(`"${name}" ${nextFeatured ? "featured" : "unfeatured"}.`);
     } catch (err) {
-      toast.error(errorMessage(err, "Failed to update product."));
+      toast.error(collectionErrorMessage(err, "Failed to update product."));
     }
   }
-
-  async function handleDelete(id: string, name: string) {
-    setDeletingId(null);
-    try {
-      unwrapActionResult(await deleteProduct(id));
-      toast.success(`"${name}" deleted.`);
-    } catch (err) {
-      toast.error(errorMessage(err, "Failed to delete product."));
-    }
-  }
-
-  function toggleSelected(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  async function handleBulkDelete(ids: string[]) {
-    try {
-      unwrapActionResult(await deleteProducts(ids));
-      toast.success(`${ids.length} product${ids.length === 1 ? "" : "s"} deleted.`);
-      setSelected(new Set());
-    } catch (err) {
-      toast.error(errorMessage(err, "Failed to delete products."));
-    }
-  }
-
-  // Move up/down goes through the same local-order + queued save as drag and
-  // drop. It used to swap positions on the server only, which the list never
-  // showed once a drag had set localOrder.
-  function handleMove(id: string, direction: "up" | "down") {
-    const index = order.findIndex((product) => product.id === id);
-    const neighbor = direction === "up" ? index - 1 : index + 1;
-    if (index === -1 || neighbor < 0 || neighbor >= order.length) return;
-
-    const nextIds = order.map((product) => product.id);
-    [nextIds[index], nextIds[neighbor]] = [nextIds[neighbor], nextIds[index]];
-    saveOrder(nextIds);
-  }
-
-  function saveOrder(nextIds: string[]) {
-    const previousIds = order.map((product) => product.id);
-    setLocalOrder(nextIds);
-
-    setPendingReorders((count) => count + 1);
-    reorderQueueRef.current = reorderQueueRef.current
-      .catch(() => {})
-      .then(async () => unwrapActionResult(await reorderProducts(nextIds)))
-      .catch((err) => {
-        toast.error(errorMessage(err, "Failed to reorder product."));
-        setLocalOrder(previousIds);
-      })
-      .finally(() => setPendingReorders((count) => count - 1));
-  }
-
-  // Only products still on the page count — a filter change or a delete
-  // elsewhere can leave stale ids in the set.
-  const selectedIds = filtered.filter((product) => selected.has(product.id)).map((product) => product.id);
-  const allSelected = filtered.length > 0 && selectedIds.length === filtered.length;
-
-  const isEmptyCollection = products.length === 0;
-  const isEmptyFiltered = !isEmptyCollection && filtered.length === 0;
 
   return (
     <div className="flex flex-col gap-5">
-      {/* chips + toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3.5">
-        <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2.5">
-          <StatusChip
-            label="All"
-            dot="var(--neutral-dot)"
-            count={counts.all}
-            active={statusFilter === "all"}
-            onClick={() => setStatusFilter("all")}
-          />
-          <StatusChip
-            label="Active"
-            dot="var(--success)"
-            count={counts.active}
-            active={statusFilter === "active"}
-            onClick={() => setStatusFilter("active")}
-          />
-          <StatusChip
-            label="Hidden"
-            dot="var(--neutral-dot)"
-            count={counts.hidden}
-            active={statusFilter === "hidden"}
-            onClick={() => setStatusFilter("hidden")}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {pendingReorders > 0 && (
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)]">
-              <span className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--line)] border-t-[var(--muted)]" />
-              Saving order…
-            </span>
-          )}
-          <div className="focus-within:border-[var(--accent)] focus-within:ring-4 focus-within:ring-[var(--accent)]/15 flex min-w-[200px] items-center gap-2.5 rounded-full border-[1.5px] border-[var(--line)] bg-white px-4 transition-colors">
-            <SearchIcon className="h-[18px] w-[18px] shrink-0 text-[var(--muted)]" />
-            <input
-              type="search"
-              aria-label="Search products"
-              placeholder="Search products"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="min-h-[46px] w-full border-0 bg-transparent outline-none placeholder:text-[var(--muted)]"
-            />
-          </div>
-          <div className="inline-flex rounded-full border-[1.5px] border-[var(--line)] bg-white p-1">
-            <button
-              type="button"
-              aria-label="Grid view"
-              aria-pressed={view === "grid"}
-              onClick={() => handleViewChange("grid")}
-              className={`flex h-[38px] w-[42px] items-center justify-center rounded-full transition-colors ${
-                view === "grid" ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]"
-              }`}
-            >
-              <GridIcon className="h-[18px] w-[18px]" />
-            </button>
-            <button
-              type="button"
-              aria-label="List view"
-              aria-pressed={view === "list"}
-              onClick={() => handleViewChange("list")}
-              className={`flex h-[38px] w-[42px] items-center justify-center rounded-full transition-colors ${
-                view === "list" ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]"
-              }`}
-            >
-              <ListIcon className="h-[18px] w-[18px]" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <CollectionToolbar
+        counts={counts}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        pendingReorders={pendingReorders}
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Search products"
+        view={view}
+        onViewChange={handleViewChange}
+      />
 
       {selectedIds.length > 0 && (
         <BulkDeleteBar

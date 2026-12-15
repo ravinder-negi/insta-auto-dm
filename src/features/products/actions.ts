@@ -3,6 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { actionErr, actionOk, type ActionResult } from "@/lib/actions/result";
+import {
+  deleteCollectionItem,
+  deleteCollectionItems,
+  reorderCollectionItems,
+  toggleCollectionItemField,
+} from "@/lib/collection/actions";
 import { createClient } from "@/lib/supabase/server";
 import { checkPlanLimit, checkProductPlanFeatures } from "@/lib/billing/limits";
 import { isHttpUrl } from "@/lib/validation/fields";
@@ -241,67 +247,33 @@ export async function updateProduct(
 }
 
 export async function deleteProduct(id: string): Promise<ActionResult> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("products").delete().eq("id", id);
-
-  if (error) return actionErr(error.message);
-
-  revalidatePath("/dashboard/products");
-  return actionOk();
+  return deleteCollectionItem({ table: "products", path: "/dashboard/products", id });
 }
 
 export async function deleteProducts(ids: string[]): Promise<ActionResult> {
-  if (ids.length === 0) return actionOk();
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("products").delete().in("id", ids);
-
-  if (error) return actionErr(error.message);
-
-  revalidatePath("/dashboard/products");
-  return actionOk();
+  return deleteCollectionItems({ table: "products", path: "/dashboard/products", ids });
 }
 
 export async function toggleProductActive(id: string, isActive: boolean): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return actionErr("Not signed in.");
-
-  const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
-  if (!limitCheck.allowed) return actionErr(limitCheck.error);
-
-  const { error } = await supabase
-    .from("products")
-    .update({ is_active: isActive, updated_at: new Date().toISOString() })
-    .eq("id", id);
-
-  if (error) return actionErr(error.message);
-
-  revalidatePath("/dashboard/products");
-  return actionOk();
+  return toggleCollectionItemField({
+    table: "products",
+    path: "/dashboard/products",
+    feature: "products",
+    id,
+    field: "is_active",
+    value: isActive,
+  });
 }
 
 export async function toggleProductSoldOut(id: string, isSoldOut: boolean): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return actionErr("Not signed in.");
-
-  const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
-  if (!limitCheck.allowed) return actionErr(limitCheck.error);
-
-  const { error } = await supabase
-    .from("products")
-    .update({ is_sold_out: isSoldOut, updated_at: new Date().toISOString() })
-    .eq("id", id);
-
-  if (error) return actionErr(error.message);
-
-  revalidatePath("/dashboard/products");
-  return actionOk();
+  return toggleCollectionItemField({
+    table: "products",
+    path: "/dashboard/products",
+    feature: "products",
+    id,
+    field: "is_sold_out",
+    value: isSoldOut,
+  });
 }
 
 export async function toggleProductFeatured(id: string, isFeatured: boolean): Promise<ActionResult> {
@@ -332,30 +304,12 @@ export async function toggleProductFeatured(id: string, isFeatured: boolean): Pr
 
 /** Persists a full drag-and-drop reorder: `orderedIds` is the new top-to-bottom order. */
 export async function reorderProducts(orderedIds: string[]): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return actionErr("Not signed in.");
-
-  const limitCheck = await checkPlanLimit(user.id, "products", { featureOnly: true });
-  if (!limitCheck.allowed) return actionErr(limitCheck.error);
-
-  const updates = await Promise.all(
-    orderedIds.map((id, index) =>
-      supabase
-        .from("products")
-        .update({ position: index })
-        .eq("id", id)
-        .eq("profile_id", user.id)
-    )
-  );
-
-  const failed = updates.find((result) => result.error);
-  if (failed?.error) return actionErr(failed.error.message);
-
-  revalidatePath("/dashboard/products");
-  return actionOk();
+  return reorderCollectionItems({
+    table: "products",
+    path: "/dashboard/products",
+    feature: "products",
+    orderedIds,
+  });
 }
 
 export interface ProductFormData {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { CheckIcon, TrashIcon } from "@/components/icons";
+import { CheckIcon, GridIcon, ListIcon, SearchIcon, TrashIcon } from "@/components/icons";
 import { linkInBioStatus } from "@/lib/linkInBioTheme";
 
 /** Shared building blocks for the Products and Lead magnets collection
@@ -224,6 +224,100 @@ export function BulkDeleteBar({
         <TrashIcon className="h-4 w-4" />
         Delete selected
       </button>
+    </div>
+  );
+}
+
+export function CollectionToolbar({
+  counts,
+  statusFilter,
+  onStatusFilterChange,
+  pendingReorders,
+  search,
+  onSearchChange,
+  searchPlaceholder,
+  view,
+  onViewChange,
+}: {
+  counts: { all: number; active: number; hidden: number };
+  statusFilter: "all" | "active" | "hidden";
+  onStatusFilterChange: (next: "all" | "active" | "hidden") => void;
+  pendingReorders: number;
+  search: string;
+  onSearchChange: (next: string) => void;
+  searchPlaceholder: string;
+  view: "grid" | "list";
+  onViewChange: (next: "grid" | "list") => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3.5">
+      <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2.5">
+        <StatusChip
+          label="All"
+          dot="var(--neutral-dot)"
+          count={counts.all}
+          active={statusFilter === "all"}
+          onClick={() => onStatusFilterChange("all")}
+        />
+        <StatusChip
+          label="Active"
+          dot="var(--success)"
+          count={counts.active}
+          active={statusFilter === "active"}
+          onClick={() => onStatusFilterChange("active")}
+        />
+        <StatusChip
+          label="Hidden"
+          dot="var(--neutral-dot)"
+          count={counts.hidden}
+          active={statusFilter === "hidden"}
+          onClick={() => onStatusFilterChange("hidden")}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {pendingReorders > 0 && (
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--muted)]">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--line)] border-t-[var(--muted)]" />
+            Saving order…
+          </span>
+        )}
+        <div className="focus-within:border-[var(--accent)] focus-within:ring-4 focus-within:ring-[var(--accent)]/15 flex min-w-[200px] items-center gap-2.5 rounded-full border-[1.5px] border-[var(--line)] bg-white px-4 transition-colors">
+          <SearchIcon className="h-[18px] w-[18px] shrink-0 text-[var(--muted)]" />
+          <input
+            type="search"
+            aria-label={searchPlaceholder}
+            placeholder={searchPlaceholder}
+            value={search}
+            onChange={(event) => onSearchChange(event.target.value)}
+            className="min-h-[46px] w-full border-0 bg-transparent outline-none placeholder:text-[var(--muted)]"
+          />
+        </div>
+        <div className="inline-flex rounded-full border-[1.5px] border-[var(--line)] bg-white p-1">
+          <button
+            type="button"
+            aria-label="Grid view"
+            aria-pressed={view === "grid"}
+            onClick={() => onViewChange("grid")}
+            className={`flex h-[38px] w-[42px] items-center justify-center rounded-full transition-colors ${
+              view === "grid" ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]"
+            }`}
+          >
+            <GridIcon className="h-[18px] w-[18px]" />
+          </button>
+          <button
+            type="button"
+            aria-label="List view"
+            aria-pressed={view === "list"}
+            onClick={() => onViewChange("list")}
+            className={`flex h-[38px] w-[42px] items-center justify-center rounded-full transition-colors ${
+              view === "list" ? "bg-[var(--ink)] text-white" : "text-[var(--ink)]"
+            }`}
+          >
+            <ListIcon className="h-[18px] w-[18px]" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -103,6 +103,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|
 | SEC10, P5 | Moved remaining `access_token` query params to `Authorization: Bearer` headers in `api/instagram/media/route.ts` and `instagram-webhook/index.ts`; added `loading="lazy"` / `decoding="async"` on public profile images |
 
+### Batch 12: done on `dev` (2026-12-15)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 23 | DUP2/DUP3: Duplicated state, toolbars, and server actions across Links, Products, and Lead Magnets | Added `src/lib/collection/actions.ts`, `src/lib/hooks/useCollectionManager.ts`, and `CollectionToolbar` in `LinkInBioCollection.tsx`; refactored `LinksList`, `ProductsList`, `LeadMagnetsList`, and their `actions.ts` files |
+
 ---
 
 ## 1. Executive summary
@@ -440,7 +446,7 @@ Ranked by impact. "Verify" = how to confirm the fix.
 | ✅ 20 | P2 Cache root-layout `app_settings` query | M | Med (product decision) |
 | ✅ 21 | P3/P4 Cache Graph calls; `cache()` `getUser` | S-M | Low |
 | ✅ 22 | B5 Server-side pagination & counts | M | Low |
-| 23 | DUP2/DUP3 Collections hook + action helpers | M | Low-med |
+| ✅ 23 | DUP2/DUP3 Collections hook + action helpers | M | Low-med |
 | 24 | DUP1/DUP5/DUP6 Automation tables, wizard parts, `Modal`/`FormModal` | M | Low |
 | 25 | Split MessageStep / StepsStep / RulesTable / rules actions | M-L | Low |
 | 26 | Webhook module split (after tests) | L | Med |
