@@ -79,6 +79,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 29 | R4: `processing` executions stuck forever on crash; post-email sends unrecorded; ignored insert errors | Added `sweep_stale_processing_executions` cron migration (`20261215010000_sweep_stale_processing_executions.sql`), recorded post-email-capture `automation_executions`, and added `logDbError` checks on webhook prompt/schedule inserts |
 
+### Batch 8: done on `dev` (2026-12-15)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 28 | Testing setup & CI | Added Vitest (`vitest.config.ts`), `typecheck`/`test` scripts in `package.json`, unit tests for `safeRedirectPath`, `stepOps`, `automation/validation`, and `pagination`, plus `.github/workflows/ci.yml` (lint, typecheck, Vitest, Deno tests) |
+
 ---
 
 ## 1. Executive summary
@@ -421,7 +427,7 @@ Ranked by impact. "Verify" = how to confirm the fix.
 | 25 | Split MessageStep / StepsStep / RulesTable / rules actions | M-L | Low |
 | 26 | Webhook module split (after tests) | L | Med |
 | ✅ 27 | Theme restore + UI5 scope fix; B7 ✅, B8 ✅, B9 ✅ | S | Low |
-| 28 | Testing setup (§13 steps 1-3) + CI (lint, tsc, tests, build) | M | Low |
+| ✅ 28 | Testing setup (§13 steps 1-3) + CI (lint, tsc, tests, build) | M | Low |
 | ✅ 29 | R4 stuck `processing` sweep, error checks | M | Low |
 
 ### P3 — Low
