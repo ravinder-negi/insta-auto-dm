@@ -78,12 +78,14 @@ export function LeadsTable({
   const toast = useToast();
   const canExportCsv = currentPlan ? Boolean(currentPlan.limits.allow_csv_export) : true;
   const [queryInput, setQueryInput] = useState(query);
+  const [prevQuery, setPrevQuery] = useState(query);
   const [exporting, setExporting] = useState(false);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => {
+  if (query !== prevQuery) {
+    setPrevQuery(query);
     setQueryInput(query);
-  }, [query]);
+  }
 
   useEffect(() => () => clearTimeout(debounceTimer.current), []);
 

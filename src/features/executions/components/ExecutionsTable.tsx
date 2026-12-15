@@ -91,12 +91,14 @@ export function ExecutionsTable({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [queryInput, setQueryInput] = useState(filters.query);
+  const [prevQuery, setPrevQuery] = useState(filters.query);
   const [detail, setDetail] = useState<ExecutionRow | null>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  useEffect(() => {
+  if (filters.query !== prevQuery) {
+    setPrevQuery(filters.query);
     setQueryInput(filters.query);
-  }, [filters.query]);
+  }
 
   useEffect(() => () => clearTimeout(debounceTimer.current), []);
 

@@ -185,8 +185,12 @@ export function usePostInsights(params: {
   );
 
   useEffect(() => {
-    load(false);
+    let cancelled = false;
+    void Promise.resolve().then(() => {
+      if (!cancelled) void load(false);
+    });
     return () => {
+      cancelled = true;
       abortRef.current?.abort();
     };
   }, [load]);

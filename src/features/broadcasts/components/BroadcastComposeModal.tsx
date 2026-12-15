@@ -50,8 +50,15 @@ export function BroadcastComposeModal({
   const [cardImageUrl, setCardImageUrl] = useState("");
   const [defaultActionUrl, setDefaultActionUrl] = useState("");
   const [audienceCount, setAudienceCount] = useState<number | null>(null);
-  const [loadingCount, setLoadingCount] = useState(false);
+  const [loadingCount, setLoadingCount] = useState(Boolean(accountId));
+  const [prevAccountId, setPrevAccountId] = useState(accountId);
   const [isPending, startTransition] = useTransition();
+
+  if (accountId !== prevAccountId) {
+    setPrevAccountId(accountId);
+    setAudienceCount(null);
+    setLoadingCount(Boolean(accountId));
+  }
 
   const [state, formAction] = useActionState<BroadcastFormState, FormData>(
     createBroadcast,
@@ -61,12 +68,15 @@ export function BroadcastComposeModal({
   // Fetch audience count whenever account changes.
   useEffect(() => {
     if (!accountId) return;
-    setAudienceCount(null);
-    setLoadingCount(true);
+    let cancelled = false;
     getAudienceCount(accountId).then((count) => {
+      if (cancelled) return;
       setAudienceCount(count);
       setLoadingCount(false);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [accountId]);
 
   // Notify parent on success.
