@@ -27,11 +27,10 @@ import { CSS } from "@dnd-kit/utilities";
 
 export interface SortableItemRenderProps {
   setNodeRef: (node: HTMLElement | null) => void;
+  setHandleRef: (node: HTMLElement | null) => void;
   style: CSSProperties;
   isDragging: boolean;
-  handleProps: ButtonHTMLAttributes<HTMLButtonElement> & {
-    ref: (node: HTMLElement | null) => void;
-  };
+  handleProps: ButtonHTMLAttributes<HTMLButtonElement>;
 }
 
 /**
@@ -117,10 +116,10 @@ export function SortableItem({
     <>
       {children({
         setNodeRef,
+        setHandleRef: setActivatorNodeRef,
         style,
         isDragging,
         handleProps: {
-          ref: setActivatorNodeRef,
           type: "button",
           ...attributes,
           ...listeners,

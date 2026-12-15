@@ -515,6 +515,7 @@ function MagnetRow({
 
       {draggable && (
         <button
+          ref={sortable.setHandleRef}
           {...sortable.handleProps}
           aria-label={`Reorder ${magnet.title}`}
           className="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[#B9B4C7] hover:text-[var(--ink)] active:cursor-grabbing"
