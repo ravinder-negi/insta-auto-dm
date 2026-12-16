@@ -115,6 +115,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 24 (part) | DUP6, Q5: 5 duplicated form modals without `.catch()`, scroll lock, or focus management | Added `Modal` (`src/components/ui/Modal.tsx`) and `FormModal` (`src/components/ui/FormModal.tsx`) with `.catch()`, Escape, body scroll lock, and initial/return focus; migrated `RuleFormModal`, `FlowFormModal`, `LinkFormModal`, `ProductFormModal`, and `LeadMagnetFormModal` |
 
+### Batch 14: done on `dev` (2026-12-16)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 24 (part) | DUP5 (part): Duplicated `AccountStep` and `ChipInput` across Rules and Flows wizards | Extracted `AccountStep` and `ChipInput` into `src/features/automation/components/`; updated `RuleWizard`, `FlowWizard`, `KeywordStep`, and `TriggerStep`, and removed both duplicate `AccountStep.tsx` files |
+
 ---
 
 ## 1. Executive summary

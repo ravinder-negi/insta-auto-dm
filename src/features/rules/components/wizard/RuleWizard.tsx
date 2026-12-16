@@ -8,7 +8,7 @@ import type { LinkInBioOptions } from "@/types";
 import { WizardShell, type WizardStepMeta } from "@/components/ui/WizardShell";
 import { useInstagramMedia } from "@/lib/hooks/useInstagramMedia";
 import { isHttpsUrl } from "@/features/automation/validation";
-import { AccountStep } from "./AccountStep";
+import { AccountStep } from "@/features/automation/components/AccountStep";
 import { KeywordStep } from "./KeywordStep";
 import { MessageStep } from "./MessageStep";
 import { PostStep } from "./PostStep";

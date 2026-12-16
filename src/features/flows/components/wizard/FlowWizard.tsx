@@ -8,7 +8,7 @@ import { useInstagramMedia } from "@/lib/hooks/useInstagramMedia";
 import { isHttpsUrl } from "@/features/automation/validation";
 import type { FlowFormState, FlowStepInput } from "@/features/flows/actions";
 import type { LinkInBioOptions } from "@/types";
-import { AccountStep } from "./AccountStep";
+import { AccountStep } from "@/features/automation/components/AccountStep";
 import { SettingsStep } from "./SettingsStep";
 import { StepsStep } from "./StepsStep";
 import { TriggerStep } from "./TriggerStep";
@@ -245,6 +245,11 @@ export function FlowWizard({
             name={name}
             onNameChange={setName}
             locked={Boolean(initialValues)}
+            entityKind="flow"
+            nameInputId="flow_name"
+            nameLabel="Flow name"
+            namePlaceholder="e.g. Welcome & email capture"
+            unlockedDescription="The account where this flow will be applied."
           />
         )}
 
