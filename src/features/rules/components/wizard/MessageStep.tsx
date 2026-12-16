@@ -14,9 +14,10 @@ import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
 import { useBilling } from "@/components/billing/BillingProvider";
 import {
   LinkInBioPicker,
-  shouldReplaceButtonLabel,
   type LinkInBioProductOption,
 } from "@/components/ui/LinkInBioPicker";
+import { AttachmentEditor } from "@/features/automation/components/AttachmentEditor";
+import { ButtonListEditor } from "@/features/automation/components/ButtonListEditor";
 import type { DmAttachmentKind } from "@/lib/storage/uploadRules";
 import type { LinkInBioOptions } from "@/types";
 import {
@@ -32,13 +33,11 @@ import {
 import {
   ATTACHMENT_SIZE_LIMITS,
   ATTACHMENT_TYPES,
-  BUTTON_LABEL_MAX_LENGTH,
   CARD_SUBTITLE_MAX_LENGTH,
   CARD_TITLE_MAX_LENGTH,
   DELAY_UNITS,
   DM_MAX_LENGTH,
   FOLLOWUP_UNITS,
-  MAX_BUTTONS,
   MAX_FOLLOWUPS,
   MAX_TOTAL_DELAY_SECONDS,
   delayToSeconds,
@@ -103,15 +102,6 @@ export function MessageStep({
       textarea?.focus();
       textarea?.setSelectionRange(at + emoji.length, at + emoji.length);
     });
-  }
-
-  function updateButton(index: number, patch: { label?: string; url?: string }) {
-    update(
-      "dm_buttons",
-      values.dm_buttons.map((button, position) =>
-        position === index ? { ...button, ...patch } : button
-      )
-    );
   }
 
   function updateFollowup(index: number, patch: Partial<RuleFollowupValue>) {
@@ -661,165 +651,55 @@ export function MessageStep({
           )}
 
           {hasButtons && (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm font-semibold" style={{ color: INK }}>
-              Buttons
-              <span className="font-normal" style={{ color: "var(--muted-soft)" }}>
-                {" "}
-                (up to {MAX_BUTTONS})
-              </span>
-            </p>
-
-            {values.dm_buttons.map((button, index) => (
-              <div key={index} className="rounded-xl border p-3.5" style={{ borderColor: LINE }}>
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-semibold" style={{ color: INK }}>
-                    Button #{index + 1}
-                  </p>
-                  <button
-                    type="button"
-                    aria-label={`Remove button ${index + 1}`}
-                    onClick={() =>
-                      update(
-                        "dm_buttons",
-                        values.dm_buttons.filter(
-                          (_, position) => position !== index
-                        )
-                      )
-                    }
-                    className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--danger-tint)] hover:text-[var(--danger-strong)]"
-                    style={{ color: "var(--muted-soft)" }}
-                  >
-                    <TrashIcon className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <div className="relative mt-2">
-                  <input
-                    value={button.label}
-                    onChange={(event) =>
-                      updateButton(index, { label: event.target.value })
-                    }
-                    maxLength={BUTTON_LABEL_MAX_LENGTH}
-                    placeholder="Click me"
-                    aria-label={`Button ${index + 1} label`}
-                    className={`${fieldClass} pr-16`}
-                  />
-                  <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs" style={{ color: "var(--muted-soft)" }}>
-                    {button.label.length}/{BUTTON_LABEL_MAX_LENGTH}
-                  </span>
-                </div>
-
-                <div className="mt-3 mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold" style={{ color: INK }}>
-                    When someone taps this button, open…
-                  </p>
-                  <LinkInBioPicker
-                    options={linkInBio}
-                    mode="url"
-                    onSelectUrl={(url, label) =>
-                      updateButton(index, {
-                        url,
-                        ...(label &&
-                        shouldReplaceButtonLabel(
-                          button.label,
-                          linkInBio,
-                          BUTTON_LABEL_MAX_LENGTH
-                        )
-                          ? { label: label.slice(0, BUTTON_LABEL_MAX_LENGTH) }
-                          : {}),
-                      })
-                    }
-                  />
-                </div>
-                <input
-                  value={button.url}
-                  onChange={(event) =>
-                    updateButton(index, { url: event.target.value })
-                  }
-                  placeholder="https://your-link.com"
-                  aria-label={`Button ${index + 1} link`}
-                  className={fieldClass}
-                />
-              </div>
-            ))}
-
-            {values.dm_buttons.length < MAX_BUTTONS && (
-              <button
-                type="button"
-                onClick={() =>
-                  update("dm_buttons", [
-                    ...values.dm_buttons,
-                    { label: "", url: "" },
-                  ])
-                }
-                className="inline-flex items-center justify-center gap-1.5 rounded-full border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-black/4"
-                style={{ borderColor: LINE, color: INK }}
-              >
-                <PlusIcon className="h-4 w-4" />
-                Add {values.dm_buttons.length > 0 ? "another " : "a "}button
-              </button>
-            )}
-          </div>
+            <ButtonListEditor
+              buttons={values.dm_buttons}
+              onChange={(next) => update("dm_buttons", next)}
+              linkInBio={linkInBio}
+              showHeader
+            />
           )}
 
           {contentType === "attachment" && (
-            <div className="flex flex-col">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: INK }}>
-                  Attachment
-                  <AttachmentInfoTooltip
-                    open={attachmentInfoOpen}
-                    onShow={() => setAttachmentInfoOpen(true)}
-                    onHide={() => setAttachmentInfoOpen(false)}
-                  />
-                </p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <DmAttachmentUpload
-                    kind={(values.attachment_type || "image") as DmAttachmentKind}
-                    onUploaded={(url) => update("attachment_url", url)}
-                  />
-                  {values.attachment_type === "image" && (
-                    <LinkInBioPicker
-                      options={linkInBio}
-                      mode="image"
-                      onSelectUrl={(url) => update("attachment_url", url)}
-                    />
-                  )}
-                </div>
-              </div>
-              <p className="mt-1 mb-2 text-xs" style={{ color: MUTED }}>
-                Sent on its own — Instagram can&apos;t send text and an
-                attachment in the same message. To send text, use a Text
-                message instead; links in it are tappable automatically.
-              </p>
-              <div className="flex flex-col gap-2.5 sm:flex-row">
-                <div className="sm:w-32">
-                  <Select
-                    value={values.attachment_type}
-                    onValueChange={(next) => update("attachment_type", next)}
-                  >
-                    <SelectTrigger aria-label="Attachment type">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ATTACHMENT_TYPES.map((type) => (
-                        <SelectItem key={type.value} value={type.value}>
-                          {type.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <input
-                  value={values.attachment_url}
-                  onChange={(event) => update("attachment_url", event.target.value)}
-                  placeholder="https://... (public URL)"
-                  aria-label="Attachment URL"
-                  className={`${fieldClass} flex-1`}
-                />
-              </div>
-            </div>
+            <AttachmentEditor
+              attachmentType={(values.attachment_type || "image") as DmAttachmentKind}
+              attachmentUrl={values.attachment_url}
+              onTypeChange={(next) => update("attachment_type", next)}
+              onUrlChange={(next) => update("attachment_url", next)}
+              linkInBio={linkInBio}
+              pickerInline
+              header={
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: INK }}>
+                      Attachment
+                      <AttachmentInfoTooltip
+                        open={attachmentInfoOpen}
+                        onShow={() => setAttachmentInfoOpen(true)}
+                        onHide={() => setAttachmentInfoOpen(false)}
+                      />
+                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <DmAttachmentUpload
+                        kind={(values.attachment_type || "image") as DmAttachmentKind}
+                        onUploaded={(url) => update("attachment_url", url)}
+                      />
+                      {values.attachment_type === "image" && (
+                        <LinkInBioPicker
+                          options={linkInBio}
+                          mode="image"
+                          onSelectUrl={(url) => update("attachment_url", url)}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-1 mb-2 text-xs" style={{ color: MUTED }}>
+                    Sent on its own — Instagram can&apos;t send text and an
+                    attachment in the same message. To send text, use a Text
+                    message instead; links in it are tappable automatically.
+                  </p>
+                </>
+              }
+            />
           )}
 
           <div className="rounded-xl p-3.5" style={{ backgroundColor: "var(--bg)" }}>

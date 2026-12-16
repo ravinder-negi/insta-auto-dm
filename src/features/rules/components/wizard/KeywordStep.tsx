@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { fieldClass } from "@/components/ui/controls";
 import {
   Select,
   SelectContent,
@@ -11,6 +10,7 @@ import {
 } from "@/components/ui/Select";
 import { InfoIcon } from "@/components/icons";
 import { ChipInput } from "@/features/automation/components/ChipInput";
+import { PublicReplySlots } from "@/features/automation/components/PublicReplySlots";
 import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
 import { useBilling } from "@/components/billing/BillingProvider";
 import { clampPublicReplySlots } from "@/lib/plans/limits";
@@ -347,91 +347,16 @@ export function KeywordStep({
       )}
 
       {!isStory && !isShare && !isDm && (
-        <div className="rounded-2xl border p-4" style={{ borderColor: "var(--line)", backgroundColor: "var(--bg)" }}>
-          <div className="flex items-center justify-between gap-3">
-            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
-              {isLive ? "Auto-Reply to comments on the Live" : "Auto-Reply to comments on the post"}
-              {!canUsePublicReply && <ProFeatureBadge />}
-            </p>
-            <label className="relative inline-flex shrink-0 cursor-pointer items-center">
-              <input
-                type="checkbox"
-                checked={values.send_public_reply}
-                onChange={(event) => {
-                  if (!canUsePublicReply && event.target.checked) {
-                    openPlanModal();
-                    return;
-                  }
-                  update("send_public_reply", event.target.checked);
-                }}
-                className="peer sr-only"
-              />
-              <div className="h-6 w-11 rounded-full bg-[var(--secondary-pale)] transition-colors peer-checked:bg-[var(--success)]" />
-              <div className="absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
-            </label>
-          </div>
-
-          {values.send_public_reply && (
-            <div className="animate-fade-in-up mt-3 flex flex-col gap-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs" style={{ color: "var(--muted)" }}>
-                  {publicReplySlots === 1
-                    ? "This reply is posted publicly under matching comments."
-                    : `Write up to ${publicReplySlots} replies — one is picked at random per comment so your replies don't look like a bot.`}
-                </p>
-                {publicReplySlots === 1 && (
-                  <button
-                    type="button"
-                    onClick={openPlanModal}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold hover:underline"
-                    style={{ color: "var(--primary)" }}
-                  >
-                    <span>Unlock rotating replies</span>
-                    <ProFeatureBadge />
-                  </button>
-                )}
-              </div>
-
-              {Array.from({ length: publicReplySlots }).map((_, index) => {
-                const value = values.public_reply_messages[index] ?? "";
-
-                return (
-                  <div key={index} className="flex flex-col">
-                    <label
-                      htmlFor={`public_reply_${index}`}
-                      className="mb-1.5 text-sm font-semibold"
-                      style={{ color: "var(--ink)" }}
-                    >
-                      Comment response {index + 1}
-                      {index === 0 && (
-                        <span style={{ color: "var(--primary)" }} aria-hidden="true">
-                          {" "}
-                          *
-                        </span>
-                      )}
-                    </label>
-                    <div className="relative">
-                      <input
-                        id={`public_reply_${index}`}
-                        value={value}
-                        onChange={(event) => setReplyAt(index, event.target.value)}
-                        maxLength={PUBLIC_REPLY_MAX_LENGTH}
-                        placeholder="Thanks! Please see DMs."
-                        className={`${fieldClass} pr-16`}
-                      />
-                      <span
-                        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs"
-                        style={{ color: "var(--muted-soft)" }}
-                      >
-                        {value.length}/{PUBLIC_REPLY_MAX_LENGTH}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <PublicReplySlots
+          title={isLive ? "Auto-Reply to comments on the Live" : "Auto-Reply to comments on the post"}
+          sendPublicReply={values.send_public_reply}
+          onTogglePublicReply={(checked) => update("send_public_reply", checked)}
+          publicReplyMessages={values.public_reply_messages}
+          onChangeReplyAt={setReplyAt}
+          publicReplySlots={publicReplySlots}
+          canUsePublicReply={canUsePublicReply}
+          onUpgrade={openPlanModal}
+        />
       )}
     </div>
   );

@@ -121,6 +121,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 24 (part) | DUP5 (part): Duplicated `AccountStep` and `ChipInput` across Rules and Flows wizards | Extracted `AccountStep` and `ChipInput` into `src/features/automation/components/`; updated `RuleWizard`, `FlowWizard`, `KeywordStep`, and `TriggerStep`, and removed both duplicate `AccountStep.tsx` files |
 
+### Batch 15: done on `dev` (2026-12-16)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 24 (done) | DUP5 (part 2): Duplicated public-reply slots, DM button list editor, and attachment editor across Rules and Flows wizards | Extracted `PublicReplySlots`, `ButtonListEditor`, and `AttachmentEditor` into `src/features/automation/components/`; updated `KeywordStep`, `SettingsStep`, `MessageStep`, and `StepsStep` |
+
 ---
 
 ## 1. Executive summary

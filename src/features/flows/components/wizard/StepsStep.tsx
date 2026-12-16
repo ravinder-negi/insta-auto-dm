@@ -19,19 +19,14 @@ import {
 } from "@/components/icons";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { DmAttachmentUpload } from "@/components/ui/DmAttachmentUpload";
-import { LinkInBioPicker, shouldReplaceButtonLabel } from "@/components/ui/LinkInBioPicker";
+import { AttachmentEditor } from "@/features/automation/components/AttachmentEditor";
+import { ButtonListEditor } from "@/features/automation/components/ButtonListEditor";
 import { ProFeatureBadge } from "@/components/billing/ProFeatureBadge";
 import { useBilling } from "@/components/billing/BillingProvider";
-import type { DmAttachmentKind } from "@/lib/storage/uploadRules";
 import type { FlowStepInput } from "@/features/flows/actions";
 import type { LinkInBioOptions, PlanLimits } from "@/types";
 import {
-  ATTACHMENT_SIZE_LIMITS,
-  ATTACHMENT_TYPES,
-  BUTTON_LABEL_MAX_LENGTH,
   CARD_TITLE_MAX_LENGTH,
-  MAX_BUTTONS,
   MAX_FOLLOWUP_DELAY_HOURS,
   MESSAGE_MAX_LENGTH,
   emptyStep,
@@ -143,14 +138,6 @@ function StepEditor({
   const otherSteps = Array.from({ length: stepCount }, (_, i) => i + 1).filter(
     (n) => n !== index + 1
   );
-
-  function updateButton(buttonIndex: number, patch: Partial<FlowStepInput["buttons"][number]>) {
-    onChange({
-      buttons: step.buttons.map((button, i) =>
-        i === buttonIndex ? { ...button, ...patch } : button
-      ),
-    });
-  }
 
   // One DM can carry buttons OR a single attachment, never both — an
   // explicit, exclusive choice instead of letting both be filled in
@@ -372,152 +359,47 @@ function StepEditor({
 
       {contentType === "attachment" && (
         <>
-          <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
-            <div className="sm:w-36">
-              <Select
-                value={step.attachment_type ?? "image"}
-                onValueChange={(next) =>
-                  onChange({ attachment_type: next as FlowStepInput["attachment_type"] })
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ATTACHMENT_TYPES.map((type) => (
-                    <SelectItem key={type.value} value={type.value}>
-                      {type.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <input
-              value={step.attachment_url ?? ""}
-              onChange={(event) => onChange({ attachment_url: event.target.value || null })}
-              placeholder="Attachment URL — https://..."
-              className={`${fieldClass} flex-1`}
+          <div className="mt-2.5">
+            <AttachmentEditor
+              attachmentType={(step.attachment_type ?? "image") as NonNullable<FlowStepInput["attachment_type"]>}
+              attachmentUrl={step.attachment_url ?? ""}
+              onTypeChange={(next) => onChange({ attachment_type: next })}
+              onUrlChange={(next) => onChange({ attachment_url: next || null })}
+              linkInBio={linkInBio}
+              urlPlaceholder="Attachment URL — https://..."
+              showSizeHint
             />
           </div>
-          <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5">
-            <DmAttachmentUpload
-              kind={(step.attachment_type ?? "image") as DmAttachmentKind}
-              onUploaded={(url) => onChange({ attachment_url: url })}
-            />
-            {(step.attachment_type ?? "image") === "image" && (
-              <LinkInBioPicker
-                options={linkInBio}
-                mode="image"
-                onSelectUrl={(url) => onChange({ attachment_url: url })}
-              />
-            )}
-          </div>
-          {step.attachment_url && (
-            <p className="mt-1.5 text-xs" style={{ color: "var(--muted-soft)" }}>
-              {
-                ATTACHMENT_SIZE_LIMITS[
-                  (step.attachment_type ?? "image") as keyof typeof ATTACHMENT_SIZE_LIMITS
-                ]
-              }
-            </p>
-          )}
         </>
       )}
 
       {contentType === "buttons" && (
-      <div className="mt-3 flex flex-col gap-3">
+        <div className="mt-3 flex flex-col gap-3">
           <div className="flex flex-col">
-              <label
-                htmlFor={`step-card-title-${index}`}
-                className="mb-1.5 text-sm font-semibold"
-                style={{ color: "var(--ink)" }}
-              >
-                Card heading for long messages
-              </label>
-              <input
-                id={`step-card-title-${index}`}
-                value={step.button_card_title ?? ""}
-                onChange={(event) => onChange({ button_card_title: event.target.value })}
-                maxLength={CARD_TITLE_MAX_LENGTH}
-                placeholder="Tap the button below 👇"
-                className={fieldClass}
-              />
-            </div>
-
-          {step.buttons.map((button, buttonIndex) => (
-            <div key={buttonIndex} className="rounded-xl border p-3.5" style={{ borderColor: "var(--line)" }}>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
-                  Button #{buttonIndex + 1}
-                </p>
-                <button
-                  type="button"
-                  aria-label={`Remove button ${buttonIndex + 1}`}
-                  onClick={() =>
-                    onChange({
-                      buttons: step.buttons.filter((_, i) => i !== buttonIndex),
-                    })
-                  }
-                  className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--danger-tint)] hover:text-[var(--danger-strong)]"
-                  style={{ color: "var(--muted-soft)" }}
-                >
-                  <TrashIcon className="h-4 w-4" />
-                </button>
-              </div>
-              <input
-                value={button.label}
-                onChange={(event) => updateButton(buttonIndex, { label: event.target.value })}
-                maxLength={BUTTON_LABEL_MAX_LENGTH}
-                placeholder="Click me"
-                aria-label={`Button ${buttonIndex + 1} label`}
-                className={`${fieldClass} mt-2`}
-              />
-              <div className="mt-3 mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold" style={{ color: "var(--ink)" }}>
-                  When someone taps this button, open…
-                </p>
-                <LinkInBioPicker
-                  options={linkInBio}
-                  mode="url"
-                  onSelectUrl={(url, label) =>
-                    updateButton(buttonIndex, {
-                      url,
-                      ...(label &&
-                      shouldReplaceButtonLabel(
-                        button.label,
-                        linkInBio,
-                        BUTTON_LABEL_MAX_LENGTH
-                      )
-                        ? { label: label.slice(0, BUTTON_LABEL_MAX_LENGTH) }
-                        : {}),
-                    })
-                  }
-                />
-              </div>
-              <input
-                value={button.url}
-                onChange={(event) => updateButton(buttonIndex, { url: event.target.value })}
-                placeholder="https://your-link.com"
-                aria-label={`Button ${buttonIndex + 1} link`}
-                className={fieldClass}
-              />
-            </div>
-          ))}
-
-          {step.buttons.length < MAX_BUTTONS && (
-            <button
-              type="button"
-              onClick={() =>
-                onChange({ buttons: [...step.buttons, { label: "", url: "" }] })
-              }
-              className="inline-flex w-fit items-center gap-1.5 rounded-full border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-black/4"
-              style={{ borderColor: "var(--line)", color: "var(--ink)" }}
+            <label
+              htmlFor={`step-card-title-${index}`}
+              className="mb-1.5 text-sm font-semibold"
+              style={{ color: "var(--ink)" }}
             >
-              <PlusIcon className="h-4 w-4" />
-              Add {step.buttons.length > 0 ? "another " : "a "}button
-            </button>
-          )}
-      </div>
+              Card heading for long messages
+            </label>
+            <input
+              id={`step-card-title-${index}`}
+              value={step.button_card_title ?? ""}
+              onChange={(event) => onChange({ button_card_title: event.target.value })}
+              maxLength={CARD_TITLE_MAX_LENGTH}
+              placeholder="Tap the button below 👇"
+              className={fieldClass}
+            />
+          </div>
+
+          <ButtonListEditor
+            buttons={step.buttons}
+            onChange={(next) => onChange({ buttons: next })}
+            linkInBio={linkInBio}
+            fullWidthAddButton={false}
+          />
+        </div>
       )}
 
       <div className="mt-4 border-t pt-4" style={{ borderColor: "var(--line)" }}>
