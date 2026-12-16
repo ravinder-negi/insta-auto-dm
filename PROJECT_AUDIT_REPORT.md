@@ -146,6 +146,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 26 | Webhook module split & unit tests | Split `supabase/functions/instagram-webhook/index.ts` (3,047 lines → 69 lines) into `types.ts`, `config.ts`, `signature.ts`, `compose.ts`, `send.ts`, `flows/{parse,followups,engine}.ts`, and `triggers/{comment,inboundDm}.ts`; added unit tests for `signature`, `compose`, and `flows/parse` and wired them into CI |
 
+### Batch 19: done on `dev` (2026-12-16)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 14 | R2: Ack-first Instagram webhook | `instagram-webhook/index.ts` now verifies `X-Hub-Signature-256`, parses JSON, dispatches `processWebhookPayload` via `EdgeRuntime.waitUntil`, and returns `200 EVENT_RECEIVED` immediately |
+
 ---
 
 ## 1. Executive summary
@@ -469,7 +475,7 @@ Ranked by impact. "Verify" = how to confirm the fix.
 | ✅ 11 | B6 Reorder `localOrder` bug | 3 list components | S | Low | — | Drag then Move up/down moves row |
 | ✅ 12 | UI1/UI2 Broken shadows + undefined tokens | ~20 files, `globals.css` | S | Low | — | Classes present in built CSS; auth input focus ring visible |
 | ✅ 13 | B3 Edit page loader / FS3 decide on standalone pages | `rules/[id]/edit` + others | S | Low | — | Save via `/edit` preserves `keyword_exact` |
-| 14 | R2 Ack-first webhook | webhook | M-L | Med | 4, 5 | Webhook p95 response < 1 s; no Meta retries in logs |
+| ✅ 14 | R2 Ack-first webhook | webhook | M-L | Med | 4, 5 | Webhook p95 response < 1 s; no Meta retries in logs |
 
 ### P2 — Medium
 

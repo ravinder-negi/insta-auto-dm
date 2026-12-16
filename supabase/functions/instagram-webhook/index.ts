@@ -4,6 +4,41 @@ import { verifyMetaSignature } from "./signature.ts";
 import { handleCommentChange } from "./triggers/comment.ts";
 import type { InstagramWebhookPayload } from "./types.ts";
 
+declare const EdgeRuntime:
+  | { waitUntil(promise: Promise<unknown>): void }
+  | undefined;
+
+async function processWebhookPayload(payload: InstagramWebhookPayload) {
+  for (const entry of payload.entry ?? []) {
+    const instagramAccountId = entry?.id;
+
+    for (const change of entry?.changes ?? []) {
+      try {
+        if (change?.field === "comments") {
+          await handleCommentChange(instagramAccountId, change.value, payload);
+        } else if (change?.field === "live_comments") {
+          await handleCommentChange(
+            instagramAccountId,
+            change.value,
+            payload,
+            "live_comment"
+          );
+        }
+      } catch (err) {
+        console.error("Error handling webhook change:", err);
+      }
+    }
+
+    for (const messagingEvent of entry?.messaging ?? []) {
+      try {
+        await handleMessagingEvent(instagramAccountId, messagingEvent);
+      } catch (err) {
+        console.error("Error handling webhook messaging event:", err);
+      }
+    }
+  }
+}
+
 Deno.serve(async (req) => {
   try {
     // META WEBHOOK VERIFICATION (GET)
@@ -47,25 +82,16 @@ Deno.serve(async (req) => {
       return new Response("Ignored", { status: 200 });
     }
 
-    for (const entry of payload.entry ?? []) {
-      const instagramAccountId = entry?.id;
+    // Ack-first: return 200 immediately after signature + JSON checks, and
+    // run DB/Graph API work in the background via EdgeRuntime.waitUntil.
+    const work = processWebhookPayload(payload).catch((err) => {
+      console.error("Unhandled webhook background error:", err);
+    });
 
-      for (const change of entry?.changes ?? []) {
-        if (change?.field === "comments") {
-          await handleCommentChange(instagramAccountId, change.value, payload);
-        } else if (change?.field === "live_comments") {
-          await handleCommentChange(
-            instagramAccountId,
-            change.value,
-            payload,
-            "live_comment"
-          );
-        }
-      }
-
-      for (const messagingEvent of entry?.messaging ?? []) {
-        await handleMessagingEvent(instagramAccountId, messagingEvent);
-      }
+    if (typeof EdgeRuntime !== "undefined" && typeof EdgeRuntime.waitUntil === "function") {
+      EdgeRuntime.waitUntil(work);
+    } else {
+      void work;
     }
 
     return new Response("EVENT_RECEIVED", { status: 200 });
