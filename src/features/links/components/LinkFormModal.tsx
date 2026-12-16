@@ -1,24 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { PlanLimitModalCard } from "@/components/billing/PlanLimitNotice";
-import { CloseIcon } from "@/components/icons";
-import {
-  createLink,
-  getLinkFormData,
-  updateLink,
-  type LinkFormData,
-} from "@/features/links/actions";
+import { FormModal } from "@/components/ui/FormModal";
+import { createLink, getLinkFormData, updateLink } from "@/features/links/actions";
 import { LinkForm } from "./LinkForm";
 
-type LoadState =
-  | { status: "loading" }
-  | { status: "error"; message: string; code?: string }
-  | ({ status: "ready" } & LinkFormData);
-
 /** Mounted only while open (the caller gates it with `{open && <LinkFormModal
- *  .../>}`) so every open is a fresh mount — the data fetch below always
+ *  .../>}`) so every open is a fresh mount — the data fetch always
  *  starts from "loading" without needing to reset state on reopen. */
 export function LinkFormModal({
   onClose,
@@ -30,91 +17,31 @@ export function LinkFormModal({
   linkId?: string;
   onSaved: () => void;
 }) {
-  const [data, setData] = useState<LoadState>({ status: "loading" });
-
-  useEffect(() => {
-    let cancelled = false;
-
-    getLinkFormData(linkId).then((result) => {
-      if (cancelled) return;
-      if ("error" in result) {
-        setData({ status: "error", message: result.error, code: result.code });
-        return;
-      }
-      setData({ status: "ready", ...result });
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [linkId]);
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
-
   const isEdit = Boolean(linkId);
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[var(--ink)]/55 p-5">
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute inset-0 cursor-default border-0 bg-transparent"
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={isEdit ? "Edit link" : "Add link"}
-        className="relative my-auto flex w-full max-w-xl flex-col gap-4.5 rounded-[32px] bg-white p-8 shadow-[0_50px_100px_-30px_rgba(0,0,0,.6)]"
-      >
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="m-0 text-[28px] font-extrabold tracking-[-0.03em]">
-            {isEdit ? "Edit link" : "Add link"}
-          </h3>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            className="flex h-[42px] w-[42px] cursor-pointer items-center justify-center rounded-full border-[1.5px] border-[var(--line)] bg-white text-[var(--ink)] transition-colors hover:border-[var(--secondary-border)] hover:bg-[var(--secondary-soft-bg)]"
-          >
-            <CloseIcon className="h-[18px] w-[18px]" />
-          </button>
-        </div>
-
-        {data.status === "loading" && <LinkFormSkeleton />}
-
-        {data.status === "error" && (
-          <PlanLimitModalCard
-            message={data.message}
-            code={data.code}
-            limitTitle="Link limit reached"
-            onClose={onClose}
-          />
-        )}
-
-        {data.status === "ready" && (
-          <LinkForm
-            action={isEdit ? updateLink.bind(null, linkId as string) : createLink}
-            initialValues={data.initialValues}
-            submitLabel={isEdit ? "Save changes" : "Add link"}
-            userId={data.userId}
-            profile={data.profile}
-            onCancel={onClose}
-            onSuccess={onSaved}
-            showPreview={false}
-            bare
-          />
-        )}
-      </div>
-    </div>,
-    document.body
+  return (
+    <FormModal
+      title={isEdit ? "Edit link" : "Add link"}
+      variant="card"
+      limitTitle="Link limit reached"
+      load={() => getLinkFormData(linkId)}
+      loadKey={linkId}
+      loadingFallback={<LinkFormSkeleton />}
+      onClose={onClose}
+      render={(data) => (
+        <LinkForm
+          action={isEdit ? updateLink.bind(null, linkId as string) : createLink}
+          initialValues={data.initialValues}
+          submitLabel={isEdit ? "Save changes" : "Add link"}
+          userId={data.userId}
+          profile={data.profile}
+          onCancel={onClose}
+          onSuccess={onSaved}
+          showPreview={false}
+          bare
+        />
+      )}
+    />
   );
 }
 

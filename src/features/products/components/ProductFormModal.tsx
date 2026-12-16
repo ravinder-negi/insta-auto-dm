@@ -1,25 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { PlanLimitModalCard } from "@/components/billing/PlanLimitNotice";
-import { CloseIcon } from "@/components/icons";
-import {
-  createProduct,
-  getProductFormData,
-  updateProduct,
-  type ProductFormData,
-} from "@/features/products/actions";
+import { FormModal } from "@/components/ui/FormModal";
+import { createProduct, getProductFormData, updateProduct } from "@/features/products/actions";
 import { ProductForm } from "./ProductForm";
-
-type LoadState =
-  | { status: "loading" }
-  | { status: "error"; message: string; code?: string }
-  | ({ status: "ready" } & ProductFormData);
 
 /** Mounted only while open (the caller gates it with `{open &&
  *  <ProductFormModal .../>}`) so every open is a fresh mount — the data
- *  fetch below always starts from "loading" without needing to reset state
+ *  fetch always starts from "loading" without needing to reset state
  *  on reopen. */
 export function ProductFormModal({
   onClose,
@@ -31,99 +18,33 @@ export function ProductFormModal({
   productId?: string;
   onSaved: () => void;
 }) {
-  const [data, setData] = useState<LoadState>({ status: "loading" });
-
-  useEffect(() => {
-    let cancelled = false;
-
-    getProductFormData(productId).then((result) => {
-      if (cancelled) return;
-      if ("error" in result) {
-        setData({ status: "error", message: result.error, code: result.code });
-        return;
-      }
-      setData({ status: "ready", ...result });
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [productId]);
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
-
   const isEdit = Boolean(productId);
 
-  return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[var(--ink)]/55 p-0 sm:items-center sm:p-4 lg:p-6">
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute inset-0 cursor-default border-0 bg-transparent"
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={isEdit ? "Edit product" : "Add product"}
-        className="relative flex max-h-[95dvh] w-full max-w-[1080px] flex-col overflow-hidden rounded-t-[24px] bg-white shadow-[0_50px_100px_-30px_rgba(0,0,0,.6)] sm:max-h-[92dvh] sm:rounded-[24px]"
-      >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-3.5 sm:px-7">
-          <div className="flex flex-col gap-0.5">
-            <h3 className="m-0 text-[20px] font-extrabold tracking-[-0.02em] sm:text-[22px]">
-              {isEdit ? "Edit product" : "Add product"}
-            </h3>
-            <p className="m-0 text-xs text-[var(--muted)] sm:text-[13px]">
-              Only the product name is required.
-            </p>
-          </div>
-          <button
-            type="button"
-            aria-label="Close"
-            onClick={onClose}
-            className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-[12px] border-0 bg-[var(--bg)] text-[var(--ink)] transition-colors hover:bg-[var(--secondary-soft-bg)]"
-          >
-            <CloseIcon className="h-[18px] w-[18px]" />
-          </button>
+  return (
+    <FormModal
+      title={isEdit ? "Edit product" : "Add product"}
+      subtitle="Only the product name is required."
+      variant="split"
+      limitTitle="Product limit reached"
+      load={() => getProductFormData(productId)}
+      loadKey={productId}
+      loadingFallback={
+        <div className="p-6 sm:p-7">
+          <ProductFormSkeleton />
         </div>
-
-        {data.status === "loading" && (
-          <div className="p-6 sm:p-7">
-            <ProductFormSkeleton />
-          </div>
-        )}
-
-        {data.status === "error" && (
-          <div className="p-6 sm:p-7">
-            <PlanLimitModalCard
-              message={data.message}
-              code={data.code}
-              limitTitle="Product limit reached"
-              onClose={onClose}
-            />
-          </div>
-        )}
-
-        {data.status === "ready" && (
-          <ProductForm
-            action={isEdit ? updateProduct.bind(null, productId as string) : createProduct}
-            initialValues={data.initialValues}
-            submitLabel={isEdit ? "Save changes" : "Add product"}
-            userId={data.userId}
-            onCancel={onClose}
-            onSuccess={onSaved}
-          />
-        )}
-      </div>
-    </div>,
-    document.body
+      }
+      onClose={onClose}
+      render={(data) => (
+        <ProductForm
+          action={isEdit ? updateProduct.bind(null, productId as string) : createProduct}
+          initialValues={data.initialValues}
+          submitLabel={isEdit ? "Save changes" : "Add product"}
+          userId={data.userId}
+          onCancel={onClose}
+          onSuccess={onSaved}
+        />
+      )}
+    />
   );
 }
 
