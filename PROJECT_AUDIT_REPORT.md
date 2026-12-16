@@ -127,6 +127,12 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 24 (done) | DUP5 (part 2): Duplicated public-reply slots, DM button list editor, and attachment editor across Rules and Flows wizards | Extracted `PublicReplySlots`, `ButtonListEditor`, and `AttachmentEditor` into `src/features/automation/components/`; updated `KeywordStep`, `SettingsStep`, `MessageStep`, and `StepsStep` |
 
+### Batch 16: done on `dev` (2026-12-16)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 25 | Split large files (`rules/actions.ts`, `RulesTable`, `MessageStep`, `StepsStep`) | Extracted `parseRuleForm.ts`, `RuleRowParts.tsx` + `RulePreviewDrawer.tsx`, `MessageStepParts.tsx` + `RuleFollowupsSection.tsx`, and `FlowStepEditor.tsx` + `FlowHelpModal.tsx` |
+
 ---
 
 ## 1. Executive summary

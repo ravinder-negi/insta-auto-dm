@@ -23,29 +23,26 @@ import type { LinkInBioOptions } from "@/types";
 import {
   ClockIcon,
   EmojiIcon,
-  InfoIcon,
   MailIcon,
-  PlusIcon,
   ShieldIcon,
-  TrashIcon,
   UserIcon,
 } from "@/components/icons";
 import {
-  ATTACHMENT_SIZE_LIMITS,
-  ATTACHMENT_TYPES,
   CARD_SUBTITLE_MAX_LENGTH,
   CARD_TITLE_MAX_LENGTH,
   DELAY_UNITS,
   DM_MAX_LENGTH,
-  FOLLOWUP_UNITS,
-  MAX_FOLLOWUPS,
   MAX_TOTAL_DELAY_SECONDS,
   delayToSeconds,
-  followupToMinutes,
-  type RuleFollowupValue,
   type RuleWizardValues,
   type UpdateValue,
 } from "./shared";
+import {
+  AttachmentInfoTooltip,
+  PreDmCard,
+  SendModeOption,
+} from "./MessageStepParts";
+import { RuleFollowupsSection } from "./RuleFollowupsSection";
 
 const HAS_URL_PATTERN = /https?:\/\/[^\s]+/;
 const LINE = "var(--line)";
@@ -102,15 +99,6 @@ export function MessageStep({
       textarea?.focus();
       textarea?.setSelectionRange(at + emoji.length, at + emoji.length);
     });
-  }
-
-  function updateFollowup(index: number, patch: Partial<RuleFollowupValue>) {
-    update(
-      "followups",
-      values.followups.map((followup, position) =>
-        position === index ? { ...followup, ...patch } : followup
-      )
-    );
   }
 
   // One DM can carry buttons OR a single attachment, never both — this is
@@ -717,267 +705,14 @@ export function MessageStep({
         </div>
       </div>
 
-      <div className="border-t pt-6" style={{ borderColor: LINE }}>
-        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: INK }}>
-          Send follow-up messages
-          {!canFollowups && <ProFeatureBadge />}
-        </p>
-        <p className="mt-1 text-xs" style={{ color: MUTED }}>
-          Extra DMs sent after the primary one, each timed from when the
-          primary DM goes out. Time delay plus follow-up delay: up to 23
-          hours. A longer total can&apos;t be saved.
-        </p>
+      <RuleFollowupsSection
+        followups={values.followups}
+        delaySeconds={delaySeconds}
+        canFollowups={canFollowups}
+        onUpgrade={openPlanModal}
+        onChange={(next) => update("followups", next)}
+      />
 
-        <div className="mt-3 flex flex-col gap-3">
-          {values.followups.map((followup, index) => (
-            <div key={index} className="rounded-xl border p-3.5" style={{ borderColor: LINE }}>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold" style={{ color: INK }}>
-                  Follow-up #{index + 1}
-                </p>
-                <button
-                  type="button"
-                  aria-label={`Remove follow-up ${index + 1}`}
-                  onClick={() =>
-                    update(
-                      "followups",
-                      values.followups.filter((_, position) => position !== index)
-                    )
-                  }
-                  className="flex h-8 w-8 items-center justify-center rounded-lg transition-colors hover:bg-[var(--danger-tint)] hover:text-[var(--danger-strong)]"
-                  style={{ color: "var(--muted-soft)" }}
-                >
-                  <TrashIcon className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-2 flex gap-2.5">
-                <input
-                  type="number"
-                  min={1}
-                  inputMode="numeric"
-                  value={followup.delay_value}
-                  onChange={(event) =>
-                    updateFollowup(index, { delay_value: event.target.value })
-                  }
-                  aria-label={`Follow-up ${index + 1} delay`}
-                  className={`${fieldClass} flex-1`}
-                />
-                <div className="w-36">
-                  <Select
-                    value={followup.delay_unit}
-                    onValueChange={(next) =>
-                      updateFollowup(index, {
-                        delay_unit: next as RuleFollowupValue["delay_unit"],
-                      })
-                    }
-                  >
-                    <SelectTrigger aria-label={`Follow-up ${index + 1} delay unit`}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {FOLLOWUP_UNITS.map((unit) => (
-                        <SelectItem key={unit.value} value={unit.value}>
-                          {unit.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {delaySeconds + followupToMinutes(followup) * 60 >
-                MAX_TOTAL_DELAY_SECONDS && (
-                <p className="mt-1.5 text-xs" style={{ color: "var(--danger-strong)" }}>
-                  Too late: the time delay plus this follow-up must be 23
-                  hours or less.
-                </p>
-              )}
-
-              <textarea
-                rows={3}
-                maxLength={DM_MAX_LENGTH}
-                value={followup.message}
-                onChange={(event) =>
-                  updateFollowup(index, { message: event.target.value })
-                }
-                placeholder="Still interested? Here's that link again 👇"
-                aria-label={`Follow-up ${index + 1} message`}
-                className={`${fieldClass} mt-2.5`}
-              />
-            </div>
-          ))}
-
-          {values.followups.length < MAX_FOLLOWUPS && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!canFollowups) {
-                  openPlanModal();
-                  return;
-                }
-                update("followups", [
-                  ...values.followups,
-                  { delay_value: "1", delay_unit: "hour", message: "" },
-                ]);
-              }}
-              className="inline-flex w-fit items-center gap-1.5 rounded-full border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-black/4"
-              style={{ borderColor: LINE, color: INK }}
-            >
-              <PlusIcon className="h-4 w-4" />
-              Add a follow-up
-            </button>
-          )}
-        </div>
-      </div>
-
-    </div>
-  );
-}
-
-/** Choice between a plain-text DM and a generic-template card. Buttons are
- *  available either way; this only decides whether the card also gets its
- *  own image, subtitle and tap-through link. */
-function SendModeOption({
-  active,
-  title,
-  note,
-  proBadge = false,
-  onClick,
-}: {
-  active: boolean;
-  title: string;
-  note: string;
-  proBadge?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex flex-col items-start gap-1 rounded-2xl border p-3.5 text-left transition-colors hover:bg-black/4 ${
-        proBadge && !active ? "opacity-80" : ""
-      }`}
-      style={active ? { borderColor: "var(--primary)", backgroundColor: "var(--tint-faint)" } : { borderColor: "var(--line)", backgroundColor: "#fff" }}
-    >
-      <span className="flex w-full flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
-        <span
-          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2"
-          style={active ? { borderColor: "var(--primary)", backgroundColor: "var(--primary)" } : { borderColor: "#C9C3D6" }}
-        >
-          {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
-        </span>
-        <span>{title}</span>
-        {proBadge && <ProFeatureBadge />}
-      </span>
-      <span className="text-xs" style={{ color: "var(--muted)" }}>
-        {note}
-      </span>
-    </button>
-  );
-}
-
-/** Info icon next to "Attachment" that pops open every type's format/size
- *  rule at once, not just the one currently selected. */
-function AttachmentInfoTooltip({
-  open,
-  onShow,
-  onHide,
-}: {
-  open: boolean;
-  onShow: () => void;
-  onHide: () => void;
-}) {
-  return (
-    <span
-      className="relative inline-flex"
-      onMouseEnter={onShow}
-      onMouseLeave={onHide}
-    >
-      <button
-        type="button"
-        onFocus={onShow}
-        onBlur={onHide}
-        aria-label="Attachment format and size rules"
-        aria-expanded={open}
-        className="flex h-4 w-4 items-center justify-center rounded-full transition-colors hover:text-[var(--ink)]"
-        style={{ color: "var(--muted-soft)" }}
-      >
-        <InfoIcon className="h-4 w-4" />
-      </button>
-
-      {open && (
-        <div
-          className="animate-fade-in-up absolute bottom-6 left-0 z-20 w-64 rounded-xl border bg-white p-3 shadow-xl"
-          style={{ borderColor: LINE }}
-        >
-          <p className="mb-1.5 text-xs font-semibold" style={{ color: INK }}>
-            Attachment formats &amp; size limits
-          </p>
-          <ul className="flex flex-col gap-1">
-            {ATTACHMENT_TYPES.map((type) => (
-              <li key={type.value} className="text-xs" style={{ color: MUTED }}>
-                <span className="font-semibold" style={{ color: INK }}>
-                  {type.label}:
-                </span>{" "}
-                {ATTACHMENT_SIZE_LIMITS[type.value]}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </span>
-  );
-}
-
-/** Toggleable card for the DMs that go out ahead of the primary one. */
-function PreDmCard({
-  icon,
-  title,
-  note,
-  checked,
-  proBadge = false,
-  onChange,
-  children,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  note: string;
-  checked: boolean;
-  proBadge?: boolean;
-  onChange: (checked: boolean) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className="rounded-2xl border p-3.5 transition-colors"
-      style={checked ? { borderColor: "var(--secondary-border)", backgroundColor: "var(--secondary-faint-bg)" } : { borderColor: "var(--line)", backgroundColor: "#fff" }}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: "var(--ink)" }}>
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white shadow-sm" style={{ color: "var(--primary)" }}>
-            {icon}
-          </span>
-          <span>{title}</span>
-          {proBadge && <ProFeatureBadge />}
-        </p>
-        <label className="relative inline-flex shrink-0 cursor-pointer items-center">
-          <input
-            type="checkbox"
-            checked={checked}
-            onChange={(event) => onChange(event.target.checked)}
-            className="peer sr-only"
-          />
-          <div className="h-6 w-11 rounded-full bg-[var(--secondary-pale)] transition-colors peer-checked:bg-[var(--primary)]" />
-          <div className="absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
-        </label>
-      </div>
-
-      <p className="mt-1.5 text-xs" style={{ color: "var(--muted)" }}>
-        {note}
-      </p>
-
-      {checked && <div className="animate-fade-in-up mt-3">{children}</div>}
     </div>
   );
 }
