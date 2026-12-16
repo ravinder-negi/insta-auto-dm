@@ -69,8 +69,12 @@ export function SocialsForm({ socials }: { socials: ProfileSocial[] }) {
 
   function handleTogglePlatformActive(platform: SocialPlatform) {
     const current = values[platform];
+    if (!current.url.trim()) {
+      toast.info(`Add a ${SOCIAL_PLATFORM_META[platform].label} URL first.`);
+      return;
+    }
     const nextActive = !current.isActive;
-    const wouldActivate = nextActive && current.url.trim().length > 0;
+    const wouldActivate = nextActive;
     if (wouldActivate && maxSocials !== null && connectedCount >= maxSocials) {
       toast.info(
         `Your ${currentPlan?.name ?? "Free"} plan allows up to ${maxSocials} active social ${
@@ -216,9 +220,13 @@ function PlatformCard({
           type="button"
           role="switch"
           aria-checked={live}
+          aria-disabled={!hasUrl}
           aria-label={`${live ? "Hide" : "Show"} ${meta.label} on your profile`}
+          title={hasUrl ? undefined : `Add a ${meta.label} URL first`}
           onClick={onToggleActive}
-          className="h-8 w-[52px] shrink-0 cursor-pointer rounded-full border-0 p-1 transition-colors"
+          className={`h-8 w-[52px] shrink-0 rounded-full border-0 p-1 transition-colors ${
+            hasUrl ? "cursor-pointer" : "cursor-not-allowed opacity-60"
+          }`}
           style={{ background: live ? "var(--success)" : "var(--line)" }}
         >
           <span
