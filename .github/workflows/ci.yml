@@ -23,4 +23,4 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: node --experimental-strip-types --test supabase/functions/_shared/*.test.ts
+      - run: node --experimental-strip-types --test supabase/functions/_shared/*.test.ts supabase/functions/instagram-webhook/*.test.ts supabase/functions/instagram-webhook/flows/*.test.ts
