@@ -12,13 +12,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/Select";
-import { AutomationStatusChips, type AutomationStatusFilter } from "@/components/ui/AutomationStatusChips";
+import { AutomationStatusChips } from "@/components/ui/AutomationStatusChips";
 import { formatDate, formatTime } from "@/lib/utils/format";
 import {
   BoltIcon,
-  GridIcon,
   InstagramIcon,
-  ListIcon,
   PlusIcon,
   SearchIcon,
   TrashIcon,
@@ -40,8 +38,12 @@ import {
   targetLabel,
   type AccountFilterOption,
   type RuleTableRow,
+  type ViewMode,
 } from "./RuleRowParts";
-import { saveViewPreference } from "@/lib/viewPreference/client";
+import {
+  ViewModeToggle,
+} from "@/features/automation/components/AutomationTableParts";
+import { useAutomationListState } from "@/lib/hooks/useAutomationListState";
 import { VIEW_PREFERENCE_KEYS } from "@/lib/viewPreference/keys";
 
 export type { AccountFilterOption, RuleTableRow };
@@ -49,8 +51,6 @@ export type { AccountFilterOption, RuleTableRow };
 function errorMessage(err: unknown, fallback: string) {
   return err instanceof Error ? err.message : fallback;
 }
-
-type ViewMode = "card" | "list";
 
 const VIEW_STORAGE_KEY = VIEW_PREFERENCE_KEYS.rules;
 
@@ -63,25 +63,36 @@ export function RulesTable({
   accounts: AccountFilterOption[];
   initialView?: ViewMode;
 }) {
-  const [query, setQuery] = useState("");
-  const [accountId, setAccountId] = useState("all");
-  const [status, setStatus] = useState<AutomationStatusFilter>("all");
   const [editRuleId, setEditRuleId] = useState<string | null>(null);
   const [previewRuleId, setPreviewRuleId] = useState<string | null>(null);
-  const [view, setView] = useState<ViewMode>(initialView);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const {
+    query,
+    setQuery,
+    accountId,
+    setAccountId,
+    status,
+    setStatus,
+    view,
+    handleViewChange,
+    selected,
+    setSelected,
+    filtered: visible,
+    toggleOne: toggleSelected,
+  } = useAutomationListState({
+    items: rules,
+    initialView,
+    viewStorageKey: VIEW_STORAGE_KEY,
+    matchesQuery: (rule, needle) =>
+      `${rule.name} ${rule.keywords.join(" ")} ${rule.accountHandle}`
+        .toLowerCase()
+        .includes(needle),
+  });
   const toast = useToast();
   const { currentPlan } = useBilling();
   const canCaptureEmail = currentPlan
     ? Boolean(currentPlan.limits.allow_rule_email_capture)
     : true;
   const router = useRouter();
-
-
-  function handleViewChange(next: ViewMode) {
-    setView(next);
-    saveViewPreference(VIEW_STORAGE_KEY, next);
-  }
 
   async function handleToggle(id: string, name: string, nextActive: boolean) {
     try {
@@ -110,15 +121,6 @@ export function RulesTable({
     }
   }
 
-  function toggleSelected(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
   async function handleBulkDelete(ids: string[]) {
     try {
       unwrapActionResult(await deleteRules(ids));
@@ -134,18 +136,6 @@ export function RulesTable({
     for (const rule of rules) result[ruleStatus(rule)] += 1;
     return result;
   }, [rules]);
-
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return rules.filter((rule) => {
-      if (status !== "all" && ruleStatus(rule) !== status) return false;
-      if (accountId !== "all" && rule.accountId !== accountId) return false;
-      if (!needle) return true;
-      return `${rule.name} ${rule.keywords.join(" ")} ${rule.accountHandle}`
-        .toLowerCase()
-        .includes(needle);
-    });
-  }, [rules, query, accountId, status]);
 
   // Only rules still on the page count — a filter change or a delete elsewhere
   // can leave stale ids in the set.
@@ -177,28 +167,7 @@ export function RulesTable({
               </SelectContent>
             </Select>
           </div>
-          <div className="inline-flex rounded-full border p-1" style={{ borderColor: "var(--line)", backgroundColor: "#fff" }}>
-            <button
-              type="button"
-              aria-label="Grid view"
-              aria-pressed={view === "card"}
-              onClick={() => handleViewChange("card")}
-              className="flex h-9 w-10 items-center justify-center rounded-full transition-colors"
-              style={{ backgroundColor: view === "card" ? "var(--ink)" : "transparent", color: view === "card" ? "#fff" : "var(--ink)" }}
-            >
-              <GridIcon className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="List view"
-              aria-pressed={view === "list"}
-              onClick={() => handleViewChange("list")}
-              className="flex h-9 w-10 items-center justify-center rounded-full transition-colors"
-              style={{ backgroundColor: view === "list" ? "var(--ink)" : "transparent", color: view === "list" ? "#fff" : "var(--ink)" }}
-            >
-              <ListIcon className="h-4 w-4" />
-            </button>
-          </div>
+          <ViewModeToggle view={view} onChange={handleViewChange} />
           <NewRuleButton className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[var(--primary)] px-6 text-[15px] font-bold text-white transition-transform hover:-translate-y-0.5">
             <PlusIcon className="h-4 w-4" />
             New rule

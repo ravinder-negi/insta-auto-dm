@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useState,
+  type MouseEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { AlertIcon } from "@/components/icons";
 import { DialogActions } from "./DialogActions";
@@ -40,9 +48,25 @@ export function ConfirmAction({
 
   return (
     <>
-      <span className={className} onClick={() => setOpen(true)}>
-        {trigger}
-      </span>
+      {isValidElement<{ onClick?: (event: MouseEvent) => void; className?: string }>(trigger) ? (
+        cloneElement(
+          trigger as ReactElement<{
+            onClick?: (event: MouseEvent) => void;
+            className?: string;
+          }>,
+          {
+            className: [trigger.props.className, className].filter(Boolean).join(" ") || undefined,
+            onClick: (event: MouseEvent) => {
+              trigger.props.onClick?.(event);
+              if (!event.defaultPrevented) setOpen(true);
+            },
+          }
+        )
+      ) : (
+        <button type="button" className={className} onClick={() => setOpen(true)}>
+          {trigger}
+        </button>
+      )}
 
       {open &&
         createPortal(

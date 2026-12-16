@@ -133,6 +133,13 @@ Verified with throwaway-user scripts against the live database (rollups over 1,0
 |---|---|---|
 | 25 | Split large files (`rules/actions.ts`, `RulesTable`, `MessageStep`, `StepsStep`) | Extracted `parseRuleForm.ts`, `RuleRowParts.tsx` + `RulePreviewDrawer.tsx`, `MessageStepParts.tsx` + `RuleFollowupsSection.tsx`, and `FlowStepEditor.tsx` + `FlowHelpModal.tsx` |
 
+### Batch 17: done on `dev` (2026-12-16)
+
+| §14 # | Finding | Fix |
+|---|---|---|
+| 24 (DUP1) | Duplicated list state, status pills, keyword chips, toggle switches, checkboxes, and view-mode toggle across `RulesTable` and `FlowsTable` | Added `src/lib/hooks/useAutomationListState.ts` and `src/features/automation/components/AutomationTableParts.tsx`; wired into both `RulesTable` and `FlowsTable` |
+| P3 | `a11y` (`ShareButton` Escape, `ConfirmAction` trigger semantics), `B13` (`Intl.NumberFormat` locale hydration), `P8` (`HomeHero` reduced-motion) | Added Escape handler to `ShareButton`, direct trigger `onClick`/button fallback in `ConfirmAction`, fixed `"en-US"` locale in `formatProductPrice`, and `prefers-reduced-motion` guard in `HomeHero` |
+
 ---
 
 ## 1. Executive summary
@@ -471,8 +478,8 @@ Ranked by impact. "Verify" = how to confirm the fix.
 | ✅ 21 | P3/P4 Cache Graph calls; `cache()` `getUser` | S-M | Low |
 | ✅ 22 | B5 Server-side pagination & counts | M | Low |
 | ✅ 23 | DUP2/DUP3 Collections hook + action helpers | M | Low-med |
-| ◐ 24 | DUP1/DUP5/DUP6 Automation tables, wizard parts, `Modal`/`FormModal` | M | Low |
-| 25 | Split MessageStep / StepsStep / RulesTable / rules actions | M-L | Low |
+| ✅ 24 | DUP1/DUP5/DUP6 Automation tables, wizard parts, `Modal`/`FormModal` | M | Low |
+| ✅ 25 | Split MessageStep / StepsStep / RulesTable / rules actions | M-L | Low |
 | 26 | Webhook module split (after tests) | L | Med |
 | ✅ 27 | Theme restore + UI5 scope fix; B7 ✅, B8 ✅, B9 ✅ | S | Low |
 | ✅ 28 | Testing setup (§13 steps 1-3) + CI (lint, tsc, tests, build) | M | Low |

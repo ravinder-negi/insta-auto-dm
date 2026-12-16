@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { useFormStatus } from "react-dom";
 import { Avatar } from "@/components/ui/Avatar";
 import { ConfirmAction } from "@/components/ui/ConfirmAction";
 import { SearchField } from "@/components/ui/controls";
@@ -14,16 +13,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/Select";
-import { AutomationStatusChips, type AutomationStatusFilter } from "@/components/ui/AutomationStatusChips";
+import { AutomationStatusChips } from "@/components/ui/AutomationStatusChips";
 import { formatDate, formatTime } from "@/lib/utils/format";
 import {
-  CheckIcon,
   CloseIcon,
   EyeIcon,
-  GridIcon,
   InstagramIcon,
   LayersIcon,
-  ListIcon,
   MailIcon,
   PencilIcon,
   PlusIcon,
@@ -37,10 +33,23 @@ import { unwrapActionResult } from "@/lib/actions/result";
 import type { KeywordMatch } from "@/types";
 import { FlowFormModal } from "./FlowFormModal";
 import { NewFlowButton } from "./NewFlowButton";
-import { saveViewPreference } from "@/lib/viewPreference/client";
 import { VIEW_PREFERENCE_KEYS } from "@/lib/viewPreference/keys";
+import {
+  AutomationKeywordChip,
+  AutomationSelectBox as SelectBox,
+  AutomationStatusPill as StatusPill,
+  AutomationToggleSwitch,
+  ViewModeToggle,
+  getAutomationStatus as flowStatus,
+  iconButtonClass,
+  iconButtonDangerStyle,
+  iconButtonStyle,
+  type AccountFilterOption,
+  type ViewMode,
+} from "@/features/automation/components/AutomationTableParts";
+import { useAutomationListState } from "@/lib/hooks/useAutomationListState";
 
-const KEYWORD_PREVIEW_LIMIT = 3;
+export type { AccountFilterOption };
 
 function errorMessage(err: unknown, fallback: string) {
   return err instanceof Error ? err.message : fallback;
@@ -61,122 +70,19 @@ export interface FlowTableRow {
   accountActive: boolean;
 }
 
-export interface AccountFilterOption {
-  id: string;
-  handle: string;
-}
-
-type ViewMode = "card" | "list";
-
 const VIEW_STORAGE_KEY = VIEW_PREFERENCE_KEYS.flows;
 
-const STATUS_META: Record<
-  "active" | "paused" | "disabled",
-  { label: string; bg: string; fg: string; dot: string }
-> = {
-  active: { label: "Active", bg: "var(--success-tint)", fg: "var(--success-text)", dot: "var(--success)" },
-  paused: { label: "Paused", bg: "var(--warning-tint)", fg: "var(--warning-text)", dot: "var(--warning)" },
-  disabled: { label: "Account paused", bg: "var(--danger-tint)", fg: "var(--danger-deep)", dot: "var(--danger)" },
-};
-
-function flowStatus(flow: FlowTableRow): "active" | "paused" | "disabled" {
-  if (!flow.accountActive) return "disabled";
-  return flow.is_active ? "active" : "paused";
-}
-
-function StatusPill({ status }: { status: "active" | "paused" | "disabled" }) {
-  const m = STATUS_META[status];
-  return (
-    <span
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
-      style={{ backgroundColor: m.bg, color: m.fg }}
-    >
-      <span
-        className={`h-1.5 w-1.5 rounded-full ${status === "active" ? "animate-pulse-soft" : ""}`}
-        style={{ backgroundColor: m.dot }}
-      />
-      {m.label}
-    </span>
-  );
-}
-
 function KeywordChip({ flow }: { flow: FlowTableRow }) {
-  if (flow.keywordMatch === "any") {
-    return (
-      <span className="rounded-full px-3 py-1 text-sm font-bold" style={{ backgroundColor: "var(--neutral-tint)", color: "var(--neutral-text)" }}>
-        Any comment
-      </span>
-    );
-  }
-  const shown = flow.keywords.slice(0, KEYWORD_PREVIEW_LIMIT);
-  const hidden = flow.keywords.length - shown.length;
   return (
-    <span className="flex flex-wrap items-center gap-1.5">
-      {shown.map((keyword) => (
-        <span key={keyword} className="rounded-full px-3 py-1 text-sm font-bold" style={{ backgroundColor: "var(--tint2)", color: "var(--violet)" }}>
-          {keyword}
-        </span>
-      ))}
-      {hidden > 0 && (
-        <span className="rounded-full px-2.5 py-1 text-xs font-bold" style={{ backgroundColor: "var(--neutral-tint)", color: "var(--neutral-text)" }}>
-          +{hidden}
-        </span>
-      )}
-    </span>
+    <AutomationKeywordChip
+      keywordMatch={flow.keywordMatch}
+      keywords={flow.keywords}
+    />
   );
 }
-
-const iconButtonClass = "flex h-10 w-10 items-center justify-center rounded-full border transition-colors";
-const iconButtonStyle = { borderColor: "var(--line)", backgroundColor: "#fff", color: "var(--ink)" };
-const iconButtonDangerStyle = { borderColor: "var(--danger-border)", backgroundColor: "#fff", color: "var(--danger-strong)" };
 
 function ToggleSwitch({ isActive }: { isActive: boolean }) {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="submit"
-      role="switch"
-      aria-checked={isActive}
-      disabled={pending}
-      aria-label={isActive ? "Pause this flow" : "Activate this flow"}
-      title={isActive ? "Pause flow" : "Activate flow"}
-      className="flex h-[34px] w-[56px] shrink-0 items-center rounded-full p-1 transition-colors disabled:opacity-60"
-      style={{ backgroundColor: isActive ? "var(--success)" : "var(--secondary-pale)" }}
-    >
-      {pending ? (
-        <span className="mx-auto h-4 w-4 animate-spin rounded-full border-2 border-white/50 border-t-white" />
-      ) : (
-        <span
-          className="h-[26px] w-[26px] rounded-full bg-white shadow transition-transform"
-          style={{ transform: isActive ? "translateX(22px)" : "translateX(0)" }}
-        />
-      )}
-    </button>
-  );
-}
-
-function SelectBox({
-  checked,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  label: string;
-  onChange: () => void;
-}) {
-  return (
-    <span className="relative inline-flex h-[18px] w-[18px] shrink-0">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={onChange}
-        aria-label={label}
-        className="peer h-full w-full cursor-pointer appearance-none rounded-[6px] border-[1.5px] bg-white transition-colors hover:border-[var(--primary)] checked:border-[var(--primary)] checked:bg-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--primary)]"
-        style={{ borderColor: checked ? undefined : "var(--secondary-border)" }}
-      />
-      <CheckIcon className="pointer-events-none absolute top-1/2 left-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 text-white opacity-0 transition-opacity peer-checked:opacity-100" />
-    </span>
-  );
+  return <AutomationToggleSwitch isActive={isActive} itemLabel="flow" />;
 }
 
 function FlowActions({
@@ -241,25 +147,36 @@ export function FlowsTable({
   accounts: AccountFilterOption[];
   initialView?: ViewMode;
 }) {
-  const [query, setQuery] = useState("");
-  const [accountId, setAccountId] = useState("all");
-  const [status, setStatus] = useState<AutomationStatusFilter>("all");
   const [editFlowId, setEditFlowId] = useState<string | null>(null);
   const [previewFlowId, setPreviewFlowId] = useState<string | null>(null);
-  const [view, setView] = useState<ViewMode>(initialView);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const {
+    query,
+    setQuery,
+    accountId,
+    setAccountId,
+    status,
+    setStatus,
+    view,
+    handleViewChange,
+    selected,
+    setSelected,
+    filtered: visible,
+    toggleOne: toggleSelected,
+  } = useAutomationListState({
+    items: flows,
+    initialView,
+    viewStorageKey: VIEW_STORAGE_KEY,
+    matchesQuery: (flow, needle) =>
+      `${flow.name} ${flow.keywords.join(" ")} ${flow.accountHandle}`
+        .toLowerCase()
+        .includes(needle),
+  });
   const toast = useToast();
   const { currentPlan } = useBilling();
   const canCaptureEmail = currentPlan
     ? Boolean(currentPlan.limits.allow_flow_email_capture)
     : true;
   const router = useRouter();
-
-
-  function handleViewChange(next: ViewMode) {
-    setView(next);
-    saveViewPreference(VIEW_STORAGE_KEY, next);
-  }
 
   async function handleToggle(id: string, name: string, nextActive: boolean) {
     try {
@@ -279,15 +196,6 @@ export function FlowsTable({
     }
   }
 
-  function toggleSelected(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
   async function handleBulkDelete(ids: string[]) {
     try {
       unwrapActionResult(await deleteFlows(ids));
@@ -303,16 +211,6 @@ export function FlowsTable({
     for (const flow of flows) result[flowStatus(flow)] += 1;
     return result;
   }, [flows]);
-
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return flows.filter((flow) => {
-      if (status !== "all" && flowStatus(flow) !== status) return false;
-      if (accountId !== "all" && flow.accountId !== accountId) return false;
-      if (!needle) return true;
-      return `${flow.name} ${flow.keywords.join(" ")} ${flow.accountHandle}`.toLowerCase().includes(needle);
-    });
-  }, [flows, query, accountId, status]);
 
   // Only flows still on the page count — a filter change or a delete elsewhere
   // can leave stale ids in the set.
@@ -344,28 +242,7 @@ export function FlowsTable({
               </SelectContent>
             </Select>
           </div>
-          <div className="inline-flex rounded-full border p-1" style={{ borderColor: "var(--line)", backgroundColor: "#fff" }}>
-            <button
-              type="button"
-              aria-label="Grid view"
-              aria-pressed={view === "card"}
-              onClick={() => handleViewChange("card")}
-              className="flex h-9 w-10 items-center justify-center rounded-full transition-colors"
-              style={{ backgroundColor: view === "card" ? "var(--ink)" : "transparent", color: view === "card" ? "#fff" : "var(--ink)" }}
-            >
-              <GridIcon className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              aria-label="List view"
-              aria-pressed={view === "list"}
-              onClick={() => handleViewChange("list")}
-              className="flex h-9 w-10 items-center justify-center rounded-full transition-colors"
-              style={{ backgroundColor: view === "list" ? "var(--ink)" : "transparent", color: view === "list" ? "#fff" : "var(--ink)" }}
-            >
-              <ListIcon className="h-4 w-4" />
-            </button>
-          </div>
+          <ViewModeToggle view={view} onChange={handleViewChange} />
           <NewFlowButton className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[var(--primary)] px-6 text-[15px] font-bold text-white transition-transform hover:-translate-y-0.5">
             <PlusIcon className="h-4 w-4" />
             New flow

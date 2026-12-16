@@ -40,6 +40,10 @@ export function HomeHero() {
   const [word, setWord] = useState(0);
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const raf = requestAnimationFrame(() => setStep(11));
+      return () => cancelAnimationFrame(raf);
+    }
     const stepTimer = setInterval(() => setStep((s) => (s + 1) % 15), 1000);
     const wordTimer = setInterval(() => setWord((w) => (w + 1) % WORDS.length), 2800);
     return () => {

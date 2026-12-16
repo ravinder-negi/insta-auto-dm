@@ -1,7 +1,7 @@
 /** Formats a product price with its ISO currency code, or returns null when unset. */
 export function formatProductPrice(price: number | null, currency: string): string | null {
   if (price === null) return null;
-  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(price);
+  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(price);
 }
 
 /** Returns the rounded discount percentage (1-99+) when `compareAtPrice > price`, else null. */
