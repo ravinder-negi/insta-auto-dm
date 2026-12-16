@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { CheckIcon, GridIcon, ListIcon, SearchIcon, TrashIcon } from "@/components/icons";
+import { ConfirmAction } from "@/components/ui/ConfirmAction";
 import { linkInBioStatus } from "@/lib/linkInBioTheme";
 
 /** Shared building blocks for the Products and Lead magnets collection
@@ -21,7 +21,7 @@ export function StatusChip({
   dot: string;
   count: number;
   active: boolean;
-  onClick: () => void;
+  onClick?: () => void;
 }) {
   return (
     <button
@@ -125,7 +125,7 @@ export function IconCircleButton({
   children,
 }: {
   label: string;
-  onClick: () => void;
+  onClick?: () => void;
   tone?: "default" | "red" | "star";
   children: React.ReactNode;
 }) {
@@ -186,23 +186,9 @@ export function BulkDeleteBar({
   allSelected: boolean;
   onToggleAll: () => void;
   onClear: () => void;
-  onDelete: () => void;
+  onDelete: () => Promise<void> | void;
 }) {
-  const [confirming, setConfirming] = useState(false);
   const label = `${count} ${noun}${count === 1 ? "" : "s"}`;
-
-  if (confirming) {
-    return (
-      <DeleteConfirmBar
-        label={`Delete ${label}? This can't be undone.`}
-        onCancel={() => setConfirming(false)}
-        onConfirm={() => {
-          setConfirming(false);
-          onDelete();
-        }}
-      />
-    );
-  }
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl border-[1.5px] border-[var(--accent)] bg-white px-4 py-2.5">
@@ -216,14 +202,23 @@ export function BulkDeleteBar({
       >
         Clear
       </button>
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--danger-border)] bg-white px-4 font-semibold text-[var(--danger-strong)] hover:bg-[var(--danger-tint)]"
-      >
-        <TrashIcon className="h-4 w-4" />
-        Delete selected
-      </button>
+      <ConfirmAction
+        action={async () => {
+          await onDelete();
+        }}
+        title={`Delete ${label}?`}
+        description="This can't be undone."
+        confirmLabel={`Delete ${count}`}
+        trigger={
+          <button
+            type="button"
+            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl border-[1.5px] border-[var(--danger-border)] bg-white px-4 font-semibold text-[var(--danger-strong)] hover:bg-[var(--danger-tint)]"
+          >
+            <TrashIcon className="h-4 w-4" />
+            Delete selected
+          </button>
+        }
+      />
     </div>
   );
 }

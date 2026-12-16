@@ -8,11 +8,11 @@ import {
   SortableList,
   type SortableItemRenderProps,
 } from "@/components/ui/SortableList";
+import { ConfirmAction } from "@/components/ui/ConfirmAction";
 import {
   ActiveToggle,
   BulkDeleteBar,
   CollectionToolbar,
-  DeleteConfirmBar,
   IconCircleButton,
   SelectBox,
   StatusBadgePill,
@@ -64,8 +64,6 @@ export function LinksList({
     setStatusFilter,
     editId: editLinkId,
     setEditId: setEditLinkId,
-    deletingId,
-    setDeletingId,
     view,
     handleViewChange,
     counts,
@@ -138,9 +136,6 @@ export function LinksList({
               brandColor={brandColor}
               selected={selected.has(link.id)}
               onToggleSelected={() => toggleSelected(link.id)}
-              confirmingDelete={deletingId === link.id}
-              onAskDelete={() => setDeletingId(link.id)}
-              onCancelDelete={() => setDeletingId(null)}
               onConfirmDelete={() => handleDelete(link.id, link.title)}
               onEdit={() => setEditLinkId(link.id)}
               onToggleActive={() => handleToggle(link.id, link.title, !link.is_active)}
@@ -172,9 +167,6 @@ export function LinksList({
                   onToggleSelected={() => toggleSelected(link.id)}
                   draggable={!search && statusFilter === "all"}
                   sortable={sortable}
-                  confirmingDelete={deletingId === link.id}
-                  onAskDelete={() => setDeletingId(link.id)}
-                  onCancelDelete={() => setDeletingId(null)}
                   onConfirmDelete={() => handleDelete(link.id, link.title)}
                   onEdit={() => setEditLinkId(link.id)}
                   onToggleActive={() => handleToggle(link.id, link.title, !link.is_active)}
@@ -255,9 +247,6 @@ function LinkCard({
   brandColor,
   selected,
   onToggleSelected,
-  confirmingDelete,
-  onAskDelete,
-  onCancelDelete,
   onConfirmDelete,
   onEdit,
   onToggleActive,
@@ -269,10 +258,7 @@ function LinkCard({
   brandColor: string;
   selected: boolean;
   onToggleSelected: () => void;
-  confirmingDelete: boolean;
-  onAskDelete: () => void;
-  onCancelDelete: () => void;
-  onConfirmDelete: () => void;
+  onConfirmDelete: () => Promise<void>;
   onEdit: () => void;
   onToggleActive: () => void;
   onMoveUp: () => void;
@@ -307,30 +293,30 @@ function LinkCard({
         </form>
       </div>
 
-      {confirmingDelete ? (
-        <DeleteConfirmBar
-          label={`Delete "${link.title}"?`}
-          onCancel={onCancelDelete}
-          onConfirm={onConfirmDelete}
+      <div className="flex items-center gap-2 border-t border-[var(--line)] px-1.5 pt-3">
+        <IconCircleButton label="Edit link" onClick={onEdit}>
+          <PencilIcon className="h-[17px] w-[17px]" />
+        </IconCircleButton>
+        <ConfirmAction
+          action={onConfirmDelete}
+          title="Delete this link?"
+          description={`"${link.title}" will be removed from your Link in Bio page. This can't be undone.`}
+          confirmLabel="Delete link"
+          trigger={
+            <IconCircleButton label="Delete link" tone="red">
+              <TrashIcon className="h-[17px] w-[17px]" />
+            </IconCircleButton>
+          }
         />
-      ) : (
-        <div className="flex items-center gap-2 border-t border-[var(--line)] px-1.5 pt-3">
-          <IconCircleButton label="Edit link" onClick={onEdit}>
-            <PencilIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <IconCircleButton label="Delete link" onClick={onAskDelete} tone="red">
-            <TrashIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <span className="flex-1" />
-          <LinkInBioRowMenu
-            items={[
-              { label: "Move up", onSelect: onMoveUp },
-              { label: "Move down", onSelect: onMoveDown },
-              { label: "Copy URL", onSelect: onCopy },
-            ]}
-          />
-        </div>
-      )}
+        <span className="flex-1" />
+        <LinkInBioRowMenu
+          items={[
+            { label: "Move up", onSelect: onMoveUp },
+            { label: "Move down", onSelect: onMoveDown },
+            { label: "Copy URL", onSelect: onCopy },
+          ]}
+        />
+      </div>
     </div>
   );
 }
@@ -342,9 +328,6 @@ function LinkRow({
   onToggleSelected,
   draggable,
   sortable,
-  confirmingDelete,
-  onAskDelete,
-  onCancelDelete,
   onConfirmDelete,
   onEdit,
   onToggleActive,
@@ -358,10 +341,7 @@ function LinkRow({
   onToggleSelected: () => void;
   draggable: boolean;
   sortable: SortableItemRenderProps;
-  confirmingDelete: boolean;
-  onAskDelete: () => void;
-  onCancelDelete: () => void;
-  onConfirmDelete: () => void;
+  onConfirmDelete: () => Promise<void>;
   onEdit: () => void;
   onToggleActive: () => void;
   onMoveUp: () => void;
@@ -405,25 +385,29 @@ function LinkRow({
         <ActiveToggle isActive={link.is_active} label={link.is_active ? "Hide this link" : "Show this link"} />
       </form>
 
-      {confirmingDelete ? (
-        <DeleteConfirmBar label="Delete?" onCancel={onCancelDelete} onConfirm={onConfirmDelete} compact />
-      ) : (
-        <div className="flex items-center gap-2">
-          <IconCircleButton label="Edit link" onClick={onEdit}>
-            <PencilIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <IconCircleButton label="Delete link" onClick={onAskDelete} tone="red">
-            <TrashIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <LinkInBioRowMenu
-            items={[
-              { label: "Move up", onSelect: onMoveUp },
-              { label: "Move down", onSelect: onMoveDown },
-              { label: "Copy URL", onSelect: onCopy },
-            ]}
-          />
-        </div>
-      )}
+      <div className="flex items-center gap-2">
+        <IconCircleButton label="Edit link" onClick={onEdit}>
+          <PencilIcon className="h-[17px] w-[17px]" />
+        </IconCircleButton>
+        <ConfirmAction
+          action={onConfirmDelete}
+          title="Delete this link?"
+          description={`"${link.title}" will be removed from your Link in Bio page. This can't be undone.`}
+          confirmLabel="Delete link"
+          trigger={
+            <IconCircleButton label="Delete link" tone="red">
+              <TrashIcon className="h-[17px] w-[17px]" />
+            </IconCircleButton>
+          }
+        />
+        <LinkInBioRowMenu
+          items={[
+            { label: "Move up", onSelect: onMoveUp },
+            { label: "Move down", onSelect: onMoveDown },
+            { label: "Copy URL", onSelect: onCopy },
+          ]}
+        />
+      </div>
     </div>
   );
 }

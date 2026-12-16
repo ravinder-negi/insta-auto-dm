@@ -9,11 +9,11 @@ import {
   SortableList,
   type SortableItemRenderProps,
 } from "@/components/ui/SortableList";
+import { ConfirmAction } from "@/components/ui/ConfirmAction";
 import {
   ActiveToggle,
   BulkDeleteBar,
   CollectionToolbar,
-  DeleteConfirmBar,
   IconCircleButton,
   SelectBox,
   StatusBadgePill,
@@ -75,8 +75,6 @@ export function ProductsList({
     setStatusFilter,
     editId: editProductId,
     setEditId: setEditProductId,
-    deletingId,
-    setDeletingId,
     view,
     handleViewChange,
     counts,
@@ -169,9 +167,6 @@ export function ProductsList({
               weeklyClickCount={weeklyClicks[product.id] ?? 0}
               selected={selected.has(product.id)}
               onToggleSelected={() => toggleSelected(product.id)}
-              confirmingDelete={deletingId === product.id}
-              onAskDelete={() => setDeletingId(product.id)}
-              onCancelDelete={() => setDeletingId(null)}
               onConfirmDelete={() => handleDelete(product.id, product.name)}
               onEdit={() => setEditProductId(product.id)}
               onToggleActive={() => handleToggleActive(product.id, product.name, !product.is_active)}
@@ -207,9 +202,6 @@ export function ProductsList({
                   onToggleSelected={() => toggleSelected(product.id)}
                   draggable={!search && statusFilter === "all"}
                   sortable={sortable}
-                  confirmingDelete={deletingId === product.id}
-                  onAskDelete={() => setDeletingId(product.id)}
-                  onCancelDelete={() => setDeletingId(null)}
                   onConfirmDelete={() => handleDelete(product.id, product.name)}
                   onEdit={() => setEditProductId(product.id)}
                   onToggleActive={() => handleToggleActive(product.id, product.name, !product.is_active)}
@@ -305,9 +297,6 @@ function ProductCard({
   weeklyClickCount,
   selected,
   onToggleSelected,
-  confirmingDelete,
-  onAskDelete,
-  onCancelDelete,
   onConfirmDelete,
   onEdit,
   onToggleActive,
@@ -321,10 +310,7 @@ function ProductCard({
   weeklyClickCount: number;
   selected: boolean;
   onToggleSelected: () => void;
-  confirmingDelete: boolean;
-  onAskDelete: () => void;
-  onCancelDelete: () => void;
-  onConfirmDelete: () => void;
+  onConfirmDelete: () => Promise<void>;
   onEdit: () => void;
   onToggleActive: () => void;
   onToggleSoldOut: () => void;
@@ -383,54 +369,54 @@ function ProductCard({
         </div>
       </div>
 
-      {confirmingDelete ? (
-        <DeleteConfirmBar
-          label={`Delete "${product.name}"?`}
-          onCancel={onCancelDelete}
-          onConfirm={onConfirmDelete}
-        />
-      ) : (
-        <div className="flex items-center gap-2 border-t border-[var(--line)] px-1.5 pt-3">
-          <IconCircleButton label="Edit product" onClick={onEdit}>
-            <PencilIcon className="h-[17px] w-[17px]" />
+      <div className="flex items-center gap-2 border-t border-[var(--line)] px-1.5 pt-3">
+        <IconCircleButton label="Edit product" onClick={onEdit}>
+          <PencilIcon className="h-[17px] w-[17px]" />
+        </IconCircleButton>
+        {allowFeatured || product.is_featured ? (
+          <IconCircleButton
+            label={product.is_featured ? "Unfeature product" : "Feature product"}
+            onClick={onToggleFeatured}
+            tone="star"
+          >
+            <StarIcon className={`h-[17px] w-[17px] ${product.is_featured ? "" : "opacity-40"}`} />
           </IconCircleButton>
-          {allowFeatured || product.is_featured ? (
-            <IconCircleButton
-              label={product.is_featured ? "Unfeature product" : "Feature product"}
-              onClick={onToggleFeatured}
-              tone="star"
-            >
-              <StarIcon className={`h-[17px] w-[17px] ${product.is_featured ? "" : "opacity-40"}`} />
+        ) : (
+          <button
+            type="button"
+            onClick={onToggleFeatured}
+            aria-label="Feature product (Pro)"
+            title="Upgrade to Pro to feature products"
+            className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
+          >
+            <StarIcon className="h-3.5 w-3.5" />
+            <LockIcon className="h-2.5 w-2.5" />
+            <span>Pro</span>
+          </button>
+        )}
+        <ConfirmAction
+          action={onConfirmDelete}
+          title="Delete this product?"
+          description={`"${product.name}" will be removed from your store. This can't be undone.`}
+          confirmLabel="Delete product"
+          trigger={
+            <IconCircleButton label="Delete product" tone="red">
+              <TrashIcon className="h-[17px] w-[17px]" />
             </IconCircleButton>
-          ) : (
-            <button
-              type="button"
-              onClick={onToggleFeatured}
-              aria-label="Feature product (Pro)"
-              title="Upgrade to Pro to feature products"
-              className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
-            >
-              <StarIcon className="h-3.5 w-3.5" />
-              <LockIcon className="h-2.5 w-2.5" />
-              <span>Pro</span>
-            </button>
-          )}
-          <IconCircleButton label="Delete product" onClick={onAskDelete} tone="red">
-            <TrashIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <span className="flex-1" />
-          <LinkInBioRowMenu
-            items={[
-              {
-                label: product.is_sold_out ? "Mark in stock" : "Mark sold out",
-                onSelect: onToggleSoldOut,
-              },
-              { label: "Move up", onSelect: onMoveUp },
-              { label: "Move down", onSelect: onMoveDown },
-            ]}
-          />
-        </div>
-      )}
+          }
+        />
+        <span className="flex-1" />
+        <LinkInBioRowMenu
+          items={[
+            {
+              label: product.is_sold_out ? "Mark in stock" : "Mark sold out",
+              onSelect: onToggleSoldOut,
+            },
+            { label: "Move up", onSelect: onMoveUp },
+            { label: "Move down", onSelect: onMoveDown },
+          ]}
+        />
+      </div>
     </div>
   );
 }
@@ -442,9 +428,6 @@ function ProductRow({
   onToggleSelected,
   draggable,
   sortable,
-  confirmingDelete,
-  onAskDelete,
-  onCancelDelete,
   onConfirmDelete,
   onEdit,
   onToggleActive,
@@ -460,10 +443,7 @@ function ProductRow({
   onToggleSelected: () => void;
   draggable: boolean;
   sortable: SortableItemRenderProps;
-  confirmingDelete: boolean;
-  onAskDelete: () => void;
-  onCancelDelete: () => void;
-  onConfirmDelete: () => void;
+  onConfirmDelete: () => Promise<void>;
   onEdit: () => void;
   onToggleActive: () => void;
   onToggleSoldOut: () => void;
@@ -539,49 +519,53 @@ function ProductRow({
         />
       </form>
 
-      {confirmingDelete ? (
-        <DeleteConfirmBar label="Delete?" onCancel={onCancelDelete} onConfirm={onConfirmDelete} compact />
-      ) : (
-        <div className="flex items-center gap-2">
-          <IconCircleButton label="Edit product" onClick={onEdit}>
-            <PencilIcon className="h-[17px] w-[17px]" />
+      <div className="flex items-center gap-2">
+        <IconCircleButton label="Edit product" onClick={onEdit}>
+          <PencilIcon className="h-[17px] w-[17px]" />
+        </IconCircleButton>
+        {allowFeatured || product.is_featured ? (
+          <IconCircleButton
+            label={product.is_featured ? "Unfeature product" : "Feature product"}
+            onClick={onToggleFeatured}
+            tone="star"
+          >
+            <StarIcon className={`h-[17px] w-[17px] ${product.is_featured ? "" : "opacity-40"}`} />
           </IconCircleButton>
-          {allowFeatured || product.is_featured ? (
-            <IconCircleButton
-              label={product.is_featured ? "Unfeature product" : "Feature product"}
-              onClick={onToggleFeatured}
-              tone="star"
-            >
-              <StarIcon className={`h-[17px] w-[17px] ${product.is_featured ? "" : "opacity-40"}`} />
+        ) : (
+          <button
+            type="button"
+            onClick={onToggleFeatured}
+            aria-label="Feature product (Pro)"
+            title="Upgrade to Pro to feature products"
+            className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
+          >
+            <StarIcon className="h-3.5 w-3.5" />
+            <LockIcon className="h-2.5 w-2.5" />
+            <span>Pro</span>
+          </button>
+        )}
+        <ConfirmAction
+          action={onConfirmDelete}
+          title="Delete this product?"
+          description={`"${product.name}" will be removed from your store. This can't be undone.`}
+          confirmLabel="Delete product"
+          trigger={
+            <IconCircleButton label="Delete product" tone="red">
+              <TrashIcon className="h-[17px] w-[17px]" />
             </IconCircleButton>
-          ) : (
-            <button
-              type="button"
-              onClick={onToggleFeatured}
-              aria-label="Feature product (Pro)"
-              title="Upgrade to Pro to feature products"
-              className="inline-flex h-10 cursor-pointer items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 text-[11px] font-bold text-amber-800 transition-colors hover:bg-amber-100"
-            >
-              <StarIcon className="h-3.5 w-3.5" />
-              <LockIcon className="h-2.5 w-2.5" />
-              <span>Pro</span>
-            </button>
-          )}
-          <IconCircleButton label="Delete product" onClick={onAskDelete} tone="red">
-            <TrashIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <LinkInBioRowMenu
-            items={[
-              {
-                label: product.is_sold_out ? "Mark in stock" : "Mark sold out",
-                onSelect: onToggleSoldOut,
-              },
-              { label: "Move up", onSelect: onMoveUp },
-              { label: "Move down", onSelect: onMoveDown },
-            ]}
-          />
-        </div>
-      )}
+          }
+        />
+        <LinkInBioRowMenu
+          items={[
+            {
+              label: product.is_sold_out ? "Mark in stock" : "Mark sold out",
+              onSelect: onToggleSoldOut,
+            },
+            { label: "Move up", onSelect: onMoveUp },
+            { label: "Move down", onSelect: onMoveDown },
+          ]}
+        />
+      </div>
     </div>
   );
 }

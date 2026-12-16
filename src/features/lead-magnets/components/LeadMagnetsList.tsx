@@ -9,11 +9,11 @@ import {
   SortableList,
   type SortableItemRenderProps,
 } from "@/components/ui/SortableList";
+import { ConfirmAction } from "@/components/ui/ConfirmAction";
 import {
   ActiveToggle,
   BulkDeleteBar,
   CollectionToolbar,
-  DeleteConfirmBar,
   IconCircleButton,
   SelectBox,
   StatusBadgePill,
@@ -66,8 +66,6 @@ export function LeadMagnetsList({
     setStatusFilter,
     editId: editMagnetId,
     setEditId: setEditMagnetId,
-    deletingId,
-    setDeletingId,
     view,
     handleViewChange,
     counts,
@@ -134,9 +132,6 @@ export function LeadMagnetsList({
               magnet={magnet}
               selected={selected.has(magnet.id)}
               onToggleSelected={() => toggleSelected(magnet.id)}
-              confirmingDelete={deletingId === magnet.id}
-              onAskDelete={() => setDeletingId(magnet.id)}
-              onCancelDelete={() => setDeletingId(null)}
               onConfirmDelete={() => handleDelete(magnet.id, magnet.title)}
               onEdit={() => setEditMagnetId(magnet.id)}
               onToggleActive={() => handleToggle(magnet.id, magnet.title, !magnet.is_active)}
@@ -166,9 +161,6 @@ export function LeadMagnetsList({
                   onToggleSelected={() => toggleSelected(magnet.id)}
                   draggable={!search && statusFilter === "all"}
                   sortable={sortable}
-                  confirmingDelete={deletingId === magnet.id}
-                  onAskDelete={() => setDeletingId(magnet.id)}
-                  onCancelDelete={() => setDeletingId(null)}
                   onConfirmDelete={() => handleDelete(magnet.id, magnet.title)}
                   onEdit={() => setEditMagnetId(magnet.id)}
                   onToggleActive={() => handleToggle(magnet.id, magnet.title, !magnet.is_active)}
@@ -257,9 +249,6 @@ function MagnetCard({
   magnet,
   selected,
   onToggleSelected,
-  confirmingDelete,
-  onAskDelete,
-  onCancelDelete,
   onConfirmDelete,
   onEdit,
   onToggleActive,
@@ -269,10 +258,7 @@ function MagnetCard({
   magnet: LeadMagnetRow;
   selected: boolean;
   onToggleSelected: () => void;
-  confirmingDelete: boolean;
-  onAskDelete: () => void;
-  onCancelDelete: () => void;
-  onConfirmDelete: () => void;
+  onConfirmDelete: () => Promise<void>;
   onEdit: () => void;
   onToggleActive: () => void;
   onMoveUp: () => void;
@@ -302,24 +288,24 @@ function MagnetCard({
         </div>
       </div>
 
-      {confirmingDelete ? (
-        <DeleteConfirmBar
-          label={`Delete "${magnet.title}"?`}
-          onCancel={onCancelDelete}
-          onConfirm={onConfirmDelete}
+      <div className="flex items-center gap-2 border-t border-[var(--line)] px-1.5 pt-3">
+        <IconCircleButton label="Edit lead magnet" onClick={onEdit}>
+          <PencilIcon className="h-[17px] w-[17px]" />
+        </IconCircleButton>
+        <ConfirmAction
+          action={onConfirmDelete}
+          title="Delete this lead magnet?"
+          description={`"${magnet.title}" will be removed from your page. This can't be undone.`}
+          confirmLabel="Delete lead magnet"
+          trigger={
+            <IconCircleButton label="Delete lead magnet" tone="red">
+              <TrashIcon className="h-[17px] w-[17px]" />
+            </IconCircleButton>
+          }
         />
-      ) : (
-        <div className="flex items-center gap-2 border-t border-[var(--line)] px-1.5 pt-3">
-          <IconCircleButton label="Edit lead magnet" onClick={onEdit}>
-            <PencilIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <IconCircleButton label="Delete lead magnet" onClick={onAskDelete} tone="red">
-            <TrashIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <span className="flex-1" />
-          <LinkInBioRowMenu items={[{ label: "Move up", onSelect: onMoveUp }, { label: "Move down", onSelect: onMoveDown }]} />
-        </div>
-      )}
+        <span className="flex-1" />
+        <LinkInBioRowMenu items={[{ label: "Move up", onSelect: onMoveUp }, { label: "Move down", onSelect: onMoveDown }]} />
+      </div>
     </div>
   );
 }
@@ -330,9 +316,6 @@ function MagnetRow({
   onToggleSelected,
   draggable,
   sortable,
-  confirmingDelete,
-  onAskDelete,
-  onCancelDelete,
   onConfirmDelete,
   onEdit,
   onToggleActive,
@@ -344,10 +327,7 @@ function MagnetRow({
   onToggleSelected: () => void;
   draggable: boolean;
   sortable: SortableItemRenderProps;
-  confirmingDelete: boolean;
-  onAskDelete: () => void;
-  onCancelDelete: () => void;
-  onConfirmDelete: () => void;
+  onConfirmDelete: () => Promise<void>;
   onEdit: () => void;
   onToggleActive: () => void;
   onMoveUp: () => void;
@@ -391,19 +371,23 @@ function MagnetRow({
         />
       </form>
 
-      {confirmingDelete ? (
-        <DeleteConfirmBar label="Delete?" onCancel={onCancelDelete} onConfirm={onConfirmDelete} compact />
-      ) : (
-        <div className="flex items-center gap-2">
-          <IconCircleButton label="Edit lead magnet" onClick={onEdit}>
-            <PencilIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <IconCircleButton label="Delete lead magnet" onClick={onAskDelete} tone="red">
-            <TrashIcon className="h-[17px] w-[17px]" />
-          </IconCircleButton>
-          <LinkInBioRowMenu items={[{ label: "Move up", onSelect: onMoveUp }, { label: "Move down", onSelect: onMoveDown }]} />
-        </div>
-      )}
+      <div className="flex items-center gap-2">
+        <IconCircleButton label="Edit lead magnet" onClick={onEdit}>
+          <PencilIcon className="h-[17px] w-[17px]" />
+        </IconCircleButton>
+        <ConfirmAction
+          action={onConfirmDelete}
+          title="Delete this lead magnet?"
+          description={`"${magnet.title}" will be removed from your page. This can't be undone.`}
+          confirmLabel="Delete lead magnet"
+          trigger={
+            <IconCircleButton label="Delete lead magnet" tone="red">
+              <TrashIcon className="h-[17px] w-[17px]" />
+            </IconCircleButton>
+          }
+        />
+        <LinkInBioRowMenu items={[{ label: "Move up", onSelect: onMoveUp }, { label: "Move down", onSelect: onMoveDown }]} />
+      </div>
     </div>
   );
 }
